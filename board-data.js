@@ -504,14 +504,19 @@
   const catalogRequests = new Map();
   function loadCatalogDocument(url) {
     if (!catalogRequests.has(url)) {
-      const request = fetch(url, { cache: "no-cache" }).then(async response => {
-        if (!response.ok) throw new Error(url.split("/").at(-1) + ": HTTP " + response.status);
+      const controller = new AbortController();
+      const filename = url.split("/").at(-1);
+      // Keep the deadline active until the body is read, not just until headers arrive.
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      const request = fetch(url, { cache: "no-cache", signal: controller.signal }).then(async response => {
+        if (!response.ok) throw new Error(filename + ": HTTP " + response.status);
         const text = await response.text();
         return { text, document: JSON.parse(text) };
       }).catch(error => {
         if (catalogRequests.get(url) === request) catalogRequests.delete(url);
+        if (controller.signal.aborted) throw new Error(filename + ": request timed out", { cause: error });
         throw error;
-      });
+      }).finally(() => clearTimeout(timeout));
       catalogRequests.set(url, request);
     }
     return catalogRequests.get(url);

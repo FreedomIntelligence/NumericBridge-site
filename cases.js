@@ -459,7 +459,7 @@
     }).catch(()=>{});
     try {index=await loadIndex();} catch(error) {
       if(!mounting())return;
-      root.innerHTML=`<div class="wrap lc-error" role="alert"><h1>${tx('案例库暂时无法读取','Case library unavailable')}</h1><p>${esc(error.message)}</p><button class="btn" data-retry>${tx('重试','Retry')}</button></div>`;
+      root.innerHTML=`<div class="wrap lc-error" role="alert"><h1>${tx('案例库暂时无法读取','Case library unavailable')}</h1><p>${esc(error.message?.endsWith(': request timed out')?tx('加载数据超时，请检查网络后重试。','Loading the catalog timed out. Check your connection and try again.'):error.message)}</p><button class="btn" data-retry>${tx('重试','Retry')}</button></div>`;
       const button=root.querySelector('[data-retry]');
       button.onclick=()=>mount(root,hash,options,true);
       if(retry&&document.activeElement===document.body)button.focus({preventScroll:true});
