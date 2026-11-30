@@ -33,7 +33,6 @@
 #v-cases .lc-version-empty{font-size:11px;color:var(--muted)}
 #v-cases .lc-vendor-logo{width:22px;height:22px;object-fit:contain;flex:none}
 #v-cases .lc-model-logo{width:22px;height:22px;flex:none;color:var(--ink)}
-#v-cases .lc-ascend-logo{width:34px;background:#fff;border-radius:3px;padding:2px}
 #v-cases .lc-more{justify-content:center;min-width:38px;font-size:18px;line-height:1}
 #v-cases .lc-option-dialog{width:min(540px,100vw);max-width:none;max-height:none;height:100dvh;margin:0;inset:0 auto 0 0;border:0;border-right:1px solid var(--line);border-radius:0;overflow:hidden;box-shadow:12px 0 48px #0002}
 #v-cases .lc-option-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}

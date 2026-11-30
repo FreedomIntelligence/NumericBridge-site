@@ -622,7 +622,7 @@
     function hardwareMark(value) {
       const vendor=choiceGroup('hardware',value)?.[0];
       if(vendor==='nvidia')return '<img class="lc-vendor-logo" src="./assets/nvidia.svg" alt="" aria-hidden="true" width="22" height="22">';
-      if(vendor==='ascend')return '<img class="lc-vendor-logo lc-ascend-logo" src="./assets/ascend.svg" alt="" aria-hidden="true" width="30" height="22">';
+      if(vendor==='ascend')return '<img class="lc-vendor-logo" src="./assets/ascend-mark.svg" alt="" aria-hidden="true" width="22" height="22">';
       if(value==='CPU')return '<svg class="lc-vendor-logo" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M8 1v4m8-4v4M8 19v4m8-4v4M1 8h4m-4 8h4m14-8h4m-4 8h4"/></svg>';
       return '';
     }
