@@ -189,7 +189,6 @@ br.d{display:inline}
 .home-platform header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .home-platform h4{font-size:14px;font-weight:550}
 .home-platform img,.home-platform .ico{display:block;width:24px;height:20px;object-fit:contain}
-.home-platform img[src$="ascend.svg"]{width:42px}
 .home-platform.soon{border-style:dashed;background:transparent}
 .home-platform .soon-label{color:var(--muted);font-size:12px}
 .home-stack{display:flex;flex-wrap:wrap;gap:5px}
@@ -1522,7 +1521,7 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 
 <script src="./board-data.js?v=catalog-recovery-v1"></script>
 <script src="./search.js?v=catalog-recovery-v1"></script>
-<script src="./cases.js?v=case-ascend-mark-v1"></script>
+<script src="./cases.js?v=case-moore-mark-v1"></script>
 <script src="./repair-metrics.js"></script>
 <script>
 "use strict";
@@ -2489,18 +2488,22 @@ function downloadCsv(name, header, rows) {
 function renderHomeCoverage(target) {
   const link = (label, filters) => `<li><a href="#/cases?${esc(new URLSearchParams(filters).toString())}">${esc(label)}</a></li>`;
   NumericBridgeCases.loadCoverage().then(({hardware, frameworks}) => {
-    const logos = {nvidia: "nvidia", ascend: "ascend"};
+    const logos = {nvidia: "nvidia.svg", ascend: "ascend-mark.svg", moore: "moore-threads-mark.png"};
     const chip = '<svg class="ico" aria-hidden="true"><use href="#nf-i-chip"/></svg>';
     const platforms = hardware.map(({key, label, platforms}) => {
-      const logo = logos[key] ? `<img src="./assets/${logos[key]}.svg" alt="" width="24" height="20">` : chip;
+      const logo = logos[key] ? `<img src="./assets/${logos[key]}" alt="" width="24" height="20">` : chip;
       const chips = platforms.map(platform => link(platform.replace(/^(?:NVIDIA|Ascend) /, ""), {hardware: platform}));
       return `<li class="home-platform"><header>${logo}<h4>${esc(label || tx("其他", "Other"))}</h4></header><ul class="home-stack">${chips.join("")}</ul></li>`;
     });
+    const placeholder = (label, mark = chip) => `<li class="home-platform soon"><header>${mark}<h4>${label}</h4></header><p class="soon-label">${tx("待补充", "Coming soon")}</p></li>`;
+    const upcoming = [
+      ...(hardware.some(({key}) => key === "moore") ? [] : [placeholder(tx("摩尔线程", "Moore Threads"), '<img src="./assets/moore-threads-mark.png" alt="" width="24" height="20">')]),
+      placeholder(tx("待扩展平台 1", "Future platform 1")),
+      placeholder(tx("待扩展平台 2", "Future platform 2"))
+    ];
     const tasks = [["inference", tx("推理", "Inference")], ["sft", tx("训练", "Training")], ["rl", "RL"]];
     target.innerHTML = `<h3>${tx("硬件平台", "Hardware platforms")}</h3>
-      <ul class="home-platforms">${platforms.join("")}
-        <li class="home-platform soon"><header>${chip}<h4>${tx("其他硬件平台", "Other hardware platforms")}</h4></header><p class="soon-label">Coming soon...</p></li>
-      </ul><h3>${tx("训推框架", "Software frameworks")}</h3>
+      <ul class="home-platforms">${platforms.concat(upcoming).join("")}</ul><h3>${tx("训推框架", "Software frameworks")}</h3>
       <dl class="home-frameworks">${tasks.filter(([task]) => frameworks[task].length).map(([task, label]) =>
         `<div><dt>${esc(label)}</dt><dd><ul class="home-stack">${frameworks[task].map(library => link(library, {library, task})).join("")}</ul></dd></div>`).join("")}</dl>`;
   }).catch(() => {
