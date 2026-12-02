@@ -1,11 +1,38 @@
 <!doctype html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f7f5f2">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cstyle%3E.d%7Bdisplay:none%7D%40media (prefers-color-scheme:dark)%7B.l%7Bdisplay:none%7D.d%7Bdisplay:inline%7D%7D%3C/style%3E%3Cg class=%22l%22%3E%3Cpath d=%22M5 26Q24 -2 43 26%22 fill=%22none%22 stroke=%22%23232328%22 stroke-width=%223.4%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M13 16.7V26M35 16.7V26M19 13V26M29 13V26%22 stroke=%22%23232328%22 stroke-width=%221.7%22/%3E%3Crect x=%227.5%22 y=%2232.5%22 width=%224.5%22 height=%225.5%22 rx=%22.8%22 fill=%22%23232328%22/%3E%3Crect x=%2236%22 y=%2232.5%22 width=%224.5%22 height=%225.5%22 rx=%22.8%22 fill=%22%23232328%22/%3E%3Crect x=%224%22 y=%2226%22 width=%227%22 height=%226.5%22 rx=%221%22 fill=%22%23232328%22/%3E%3Crect x=%2212.25%22 y=%2226%22 width=%227%22 height=%226.5%22 rx=%221%22 fill=%22%23232328%22/%3E%3Crect x=%2228.75%22 y=%2226%22 width=%227%22 height=%226.5%22 rx=%221%22 fill=%22%23232328%22/%3E%3Crect x=%2237%22 y=%2226%22 width=%227%22 height=%226.5%22 rx=%221%22 fill=%22%23232328%22/%3E%3Crect x=%2220.5%22 y=%2222%22 width=%227%22 height=%226.5%22 rx=%221%22 fill=%22%23C92336%22/%3E%3C/g%3E%3Cg class=%22d%22%3E%3Cpath d=%22M5 26Q24 -2 43 26%22 fill=%22none%22 stroke=%22%23F1EFED%22 stroke-width=%223.4%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M13 16.7V26M35 16.7V26M19 13V26M29 13V26%22 stroke=%22%23F1EFED%22 stroke-width=%221.7%22/%3E%3Crect x=%227.5%22 y=%2232.5%22 width=%224.5%22 height=%225.5%22 rx=%22.8%22 fill=%22%23F1EFED%22/%3E%3Crect x=%2236%22 y=%2232.5%22 width=%224.5%22 height=%225.5%22 rx=%22.8%22 fill=%22%23F1EFED%22/%3E%3Crect x=%224%22 y=%2226%22 width=%227%22 height=%226.5%22 rx=%221%22 fill=%22%23F1EFED%22/%3E%3Crect x=%2212.25%22 y=%2226%22 width=%227%22 height=%226.5%22 rx=%221%22 fill=%22%23F1EFED%22/%3E%3Crect x=%2228.75%22 y=%2226%22 width=%227%22 height=%226.5%22 rx=%221%22 fill=%22%23F1EFED%22/%3E%3Crect x=%2237%22 y=%2226%22 width=%227%22 height=%226.5%22 rx=%221%22 fill=%22%23F1EFED%22/%3E%3Crect x=%2220.5%22 y=%2222%22 width=%227%22 height=%226.5%22 rx=%221%22 fill=%22%23F33143%22/%3E%3C/g%3E%3C/svg%3E">
-<title>NumericBridge · 跨栈数值一致性</title>
+<link rel="icon" type="image/x-icon" href="./assets/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="./assets/favicon.png" sizes="96x96">
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" sizes="any">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" sizes="180x180">
+<title>NumericBridge · 跨栈精度对齐框架与社区</title>
+<meta name="description" content="NumericBridge 是面向推理、训练与强化学习的跨栈精度对齐框架与协作社区，提供 GPU、NPU 等平台的数值差异案例、评测结果、修复证据与上游贡献记录。">
+<link rel="canonical" href="https://numericbridge.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NumericBridge">
+<meta property="og:title" content="NumericBridge · 跨栈精度对齐框架与社区">
+<meta property="og:description" content="NumericBridge 是面向推理、训练与强化学习的跨栈精度对齐框架与协作社区，提供 GPU、NPU 等平台的数值差异案例、评测结果、修复证据与上游贡献记录。">
+<meta property="og:url" content="https://numericbridge.com/">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="NumericBridge · 跨栈精度对齐框架与社区">
+<meta name="twitter:description" content="NumericBridge 是面向推理、训练与强化学习的跨栈精度对齐框架与协作社区，提供 GPU、NPU 等平台的数值差异案例、评测结果、修复证据与上游贡献记录。">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "NumericBridge",
+  "url": "https://numericbridge.com/",
+  "description": "NumericBridge 是面向推理、训练与强化学习的跨栈精度对齐框架与协作社区，提供 GPU、NPU 等平台的数值差异案例、评测结果、修复证据与上游贡献记录。",
+  "inLanguage": [
+    "zh-CN",
+    "en"
+  ]
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -163,6 +190,7 @@ br.d{display:inline}
 .home-intro .h1{max-width:none;font-size:64px;letter-spacing:0;color:var(--red)}
 .home-tagline{max-width:1080px;margin:12px auto 0;font-size:28px;font-weight:500;line-height:1.35;text-wrap:balance}
 .home-tagline strong{font-weight:650}
+.home-description{max-width:780px;margin:18px auto 0;color:var(--muted);font-size:15px;line-height:1.8}
 .home-affiliations{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px;margin:24px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px}
 .home-workflow{margin:0 auto}
 .home-coverage,.home-results{margin-top:48px}
@@ -1436,11 +1464,18 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 </style>
 </head>
 <body>
-<header class="site" data-site-page="board"><div class="site-bar"><a href="./#/">NumericBridge</a><a class="quickstart-link" href="./quickstart.html">快速开始</a></div></header>
-<script src="./site-header.js?v=1"></script>
+<header class="site" data-site-page="board"><div class="site-bar" data-nosnippet><a href="./#/">NumericBridge</a><a class="quickstart-link" href="./quickstart.html">快速开始</a></div></header>
+<script src="./site-header.js?v=2"></script>
 
 <main id="main">
-  <p class="wrap empty" id="boot" role="status">正在加载…</p>
+  <!-- Keep the introduction readable before JavaScript or the catalog loads. -->
+  <section id="bootIntro" class="wrap home-intro" aria-labelledby="bootTitle">
+    <h1 class="h1" id="bootTitle">NumericBridge</h1>
+    <p class="home-tagline" id="bootTagline">面向推理、训练与强化学习的<strong>跨栈精度对齐</strong>框架与协作社区</p>
+    <p class="home-description" id="bootDescription">汇集 GPU、NPU 等硬件与软件栈的数值差异案例、评测结果、修复证据和上游贡献，支持问题复现、定位与精度对齐。</p>
+    <a class="btn primary home-start" id="bootStart" href="./quickstart.html">快速开始 <span aria-hidden="true">→</span></a>
+  </section>
+  <div class="wrap empty" id="boot" role="status" data-nosnippet>正在加载…</div>
   <section class="view" id="v-home" hidden></section>
   <section class="view" id="v-overview" hidden></section>
   <section class="view" id="v-list" hidden></section>
@@ -1457,8 +1492,8 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 
 <nav class="outline" id="outline" aria-label="本页目录"></nav>
 
-<footer class="foot"><div class="wrap">
-  <a class="brand" href="#/"><svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 26Q24 -2 43 26" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M13 16.7V26M35 16.7V26M19 13V26M29 13V26" stroke="currentColor" stroke-width="1.7"/><rect x="7.5" y="32.5" width="4.5" height="5.5" rx=".8" fill="currentColor"/><rect x="36" y="32.5" width="4.5" height="5.5" rx=".8" fill="currentColor"/><rect x="4" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="12.25" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="28.75" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="37" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="20.5" y="22" width="7" height="6.5" rx="1" fill="var(--red)"/></svg><span><b>NumericBridge</b><small>cross-stack numerics</small></span></a>
+<footer class="foot"><div class="wrap" data-nosnippet>
+  <a class="brand" href="#/"><svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 26Q24 -2 43 26" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M13 16.7V26M35 16.7V26M19 13V26M29 13V26" stroke="currentColor" stroke-width="1.7"/><rect x="7.5" y="32.5" width="4.5" height="5.5" rx=".8" fill="currentColor"/><rect x="36" y="32.5" width="4.5" height="5.5" rx=".8" fill="currentColor"/><rect x="4" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="12.25" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="28.75" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="37" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="20.5" y="22" width="7" height="6.5" rx="1" fill="var(--red)"/></svg><span><b>NumericBridge</b> <small>cross-stack numerics</small></span></a>
   <span id="footNote">跨硬件与软件栈的精度评测与修复记录。</span>
   <span class="foot-links"><a href="#/acknowledgments" id="footCredits">社区鸣谢</a><a href="#/cite" id="footCite">引用与数据</a><a href="./submit.html" id="footSubmit">匿名提交</a><a href="#top" id="toTop">回到顶部 ↑</a></span>
 </div></footer>
@@ -2214,7 +2249,8 @@ function route() {
   setupOutline(byId(VIEWS[name]));
   syncOutline();
   observeReveal(byId(VIEWS[name]));
-  document.title = (TITLES[name] ? TITLES[name](h) + " · " : "") + "NumericBridge";
+  document.title = name === "" ? tx("NumericBridge · 跨栈精度对齐框架与社区", "NumericBridge · Cross-stack Precision Alignment")
+    : (TITLES[name] ? TITLES[name](h) + " · " : "") + "NumericBridge";
 }
 const TITLES = { overview: () => tx("评测概览", "Evaluation Overview"), cases: () => tx("精度案例库", "Precision Case Library"), report: () => tx("实测报告", "Measured Report"), list: () => tx("评测记录", "Evaluation Records"), records: () => tx("全部记录", "All Records"), compare: () => tx("硬件平台比较", "Hardware Comparison"), upstream: () => tx("上游贡献", "Upstream Contributions"), platform: h => platDisp(h.arg || tx("平台", "Platform")), repairs: () => tx("修复记录", "Repair Records"), how: () => tx("框架实现", "Framework Implementation") };
 
@@ -2508,11 +2544,13 @@ RENDER[""] = function renderHome() {
     tx("中山大学", "Sun Yat-sen University"),
     tx("智子芯元", "AutoKernel"),
     tx("狮子山人工智能实验室", "China Merchants Lion Rock AI Lab"),
+    tx("华为", "Huawei"),
   ];
   view.innerHTML = `<div class="wrap">
     <header class="home-intro" data-ol="${tx("首页概览", "Overview")}" data-ol-number="·">
       <h1 class="h1">NumericBridge</h1>
       <p class="home-tagline">${tx('面向推理、训练与强化学习的<strong>跨栈精度对齐</strong>框架与协作社区', 'A framework and collaborative community for <strong>cross-stack precision alignment</strong> in inference, training, and reinforcement learning')}</p>
+      <p class="home-description">${tx("汇集 GPU、NPU 等硬件与软件栈的数值差异案例、评测结果、修复证据和上游贡献，支持问题复现、定位与精度对齐。", "Explore numerical differences, evaluation results, repair evidence, and upstream contributions across GPU, NPU, and other hardware and software stacks to reproduce, diagnose, and align precision.")}</p>
       <ul class="home-affiliations" aria-label="${tx("参与机构", "Participating institutions")}">${institutions.map(name => `<li>${esc(name)}</li>`).join("")}</ul>
     </header>
     <section class="home-workflow" aria-label="${tx("适配流程", "Adaptation workflow")}" data-ol="${tx("流程概览", "Workflow")}">${sceneFlowHtml()}</section>
@@ -5257,13 +5295,28 @@ startEN();
 addEventListener("hashchange", route);
 route();
 byId("boot").remove();
+byId("bootIntro").remove();
 }
 
 /* The records are read from the site's own data files, so the board can never
    show a copy that has drifted from what the rest of the site serves. */
 const boot = document.getElementById("boot");
 const bootInEnglish = document.documentElement.lang === "en";
-if (bootInEnglish) boot.textContent = "Loading…";
+if (bootInEnglish) {
+  document.documentElement.lang = "en";
+  const title = "NumericBridge · Cross-stack Precision Alignment";
+  const description = "NumericBridge is a framework and collaborative community for cross-stack precision alignment in inference, training, and reinforcement learning. Explore numerical differences, evaluations, repair evidence, and upstream contributions across GPU and NPU platforms.";
+  document.title = title;
+  for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) document.querySelector(selector).content = title;
+  for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) document.querySelector(selector).content = description;
+  document.querySelector('meta[property="og:locale"]').content = "en_US";
+  document.getElementById("bootTagline").textContent = "A framework and collaborative community for cross-stack precision alignment in inference, training, and reinforcement learning";
+  document.getElementById("bootDescription").textContent = "Explore numerical differences, evaluation results, repair evidence, and upstream contributions across GPU, NPU, and other hardware and software stacks to reproduce, diagnose, and align precision.";
+  const quickStart = document.getElementById("bootStart");
+  quickStart.textContent = "Quick Start →";
+  quickStart.href = "./quickstart.html?lang=en";
+  boot.textContent = "Loading…";
+}
 let bootPending = false, bootStarting = false;
 function bootBoard(retry) {
   if (bootPending) return;
