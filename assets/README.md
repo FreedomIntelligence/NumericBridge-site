@@ -1,4 +1,17 @@
-# Hardware and model identity marks
+# Site, hardware and model identity marks
+
+## NumericBridge favicon
+
+`favicon.svg` preserves the existing bridge mark and its light/dark color-scheme
+variants, extracted unchanged from the original homepage's SVG data URL.
+`favicon.png` (96 × 96), `apple-touch-icon.png` (180 × 180), and `favicon.ico`
+(16, 32, and 48 px) render the same light variant on the site's `#f7f5f2`
+background so the dark bridge and red center remain legible on any surface.
+These stable, same-origin files let browsers and search crawlers request the
+brand icon directly. They live in `assets/` so the canonical site bundle includes
+them with the pinned frontend revision.
+
+## Hardware marks
 
 These marks identify the hardware vendor in configuration selectors. They are
 local static assets; the page does not contact vendor servers when rendering.
