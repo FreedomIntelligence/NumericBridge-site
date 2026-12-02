@@ -27,20 +27,24 @@
     if (!request) return '';
     const lines = [text('请使用 NumericBridge Workflow v0.2.0，从 numericbridge Skill 开始处理以下任务。',
       'Use NumericBridge Workflow v0.2.0, starting with the numericbridge skill, for the following task.'), '', request];
-    const workload = get('workload');
-    const context = [
-      [text('模型 / 检查点', 'Model / checkpoint'), get('model').value],
-      [text('任务类型', 'Workload'), workload.value && workload.selectedOptions[0].textContent],
-      [text('环境 A', 'Environment A'), get('sideA').value],
-      [text('环境 B', 'Environment B'), get('sideB').value],
-      [text('已有材料', 'Existing material'), get('material').value],
-      [text('可用资源与限制', 'Resources and constraints'), get('limits').value]
-    ].filter(([, value]) => value.trim());
-    if (context.length) lines.push('', ...context.map(([label, value]) => label + text('：', ': ') + value.trim()));
+    const context = [];
+    for (const label of form.querySelectorAll('details label')) {
+      const field = label.control;
+      const value = field.value.trim();
+      if (!value) continue;
+      const platform = label.closest('fieldset')?.querySelector('legend').textContent;
+      const fieldName = label.querySelector('span').textContent;
+      const name = platform ? platform + ' · ' + fieldName : fieldName;
+      const answer = field.tagName === 'SELECT' ? field.selectedOptions[0].textContent : value;
+      context.push(name + text('：', ': ') + answer);
+    }
+    if (context.length) lines.push('', ...context);
     lines.push('', text('请在已授权的资源范围内工作。若需补充运行条件，先准备本地方案，并列出缺少的信息。',
       'Work within the authorized resources. If a prerequisite is missing, prepare a local plan and identify what is needed.'),
-      text('标准 A/B 评测按原始工作负载和固定验收标准复验。独立测量或诊断按上述需求的范围交付。',
-        'For a standard A/B evaluation, verify the original workload against its fixed acceptance criterion. For a standalone measurement or diagnosis, deliver within the requested scope.'),
+      text('需要背景资料时，请查阅工作目录中的相关材料并参考 NumericBridge 公开案例。',
+        'When you need background material, consult relevant files in the workspace and public NumericBridge cases.'),
+      text('按上述目标交付。对于标准 A/B 评测，在原始工作负载上按固定验收标准复验。',
+        'Deliver the requested outcome. For a standard A/B evaluation, verify the original workload against its fixed acceptance criterion.'),
       text('在本地交付结果、复现配置和证据路径。如果中途暂停，保存检查点，说明阻塞原因和下一步。',
         'Deliver the results, reproducible configuration and evidence paths locally. If paused, save a checkpoint with the blocker and next action.'));
     return lines.join('\n');
@@ -71,8 +75,8 @@
   form.addEventListener('submit', event => event.preventDefault());
   form.addEventListener('input', refreshPrompt);
   example.addEventListener('click', () => {
-    goal.value = text('比较 Qwen/Qwen3-0.6B 在 H100 和 Ascend 910C 上的 BF16 推理输出，定位相同输入下最早出现的数值差异。',
-      'Compare BF16 inference outputs for Qwen/Qwen3-0.6B on H100 and Ascend 910C. Locate the first numerical difference for the same input.');
+    goal.value = text('帮我在自己的算力平台上用 Qwen/Qwen3-0.6B 跑通一次推理，并整理可复用的启动配置。',
+      'Run an inference example with Qwen/Qwen3-0.6B on my compute platform and provide a reusable launch configuration.');
     refreshPrompt();
     goal.focus();
   });
