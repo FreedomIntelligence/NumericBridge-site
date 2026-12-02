@@ -13,12 +13,13 @@
   let revision = 0;
   const text = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
 
-  // The public workflow accepts a plain-language task and optional handoff details.
+  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/workflow-v0.2.0/skills/numericbridge/SKILL.md';
+
   function buildPrompt() {
     const request = goal.value.trim();
     if (!request) return '';
-    const lines = [text('请使用 NumericBridge Workflow v0.2.0，从 numericbridge Skill 开始处理以下任务。',
-      'Use NumericBridge Workflow v0.2.0, starting with the numericbridge skill, for the following task.'), '', request];
+    const lines = [text('请用 NumericBridge 帮我完成以下任务。',
+      'Help me complete the following task using NumericBridge.'), '', request];
     const context = [];
     for (const label of form.querySelectorAll('details label')) {
       const field = label.control;
@@ -31,14 +32,15 @@
       context.push(name + text('：', ': ') + answer);
     }
     if (context.length) lines.push('', ...context);
-    lines.push('', text('请在已授权的资源范围内工作。若需补充运行条件，先准备本地方案，并列出缺少的信息。',
-      'Work within the authorized resources. If a prerequisite is missing, prepare a local plan and identify what is needed.'),
-      text('需要背景资料时，请查阅工作目录中的相关材料并参考 NumericBridge 公开案例。',
-        'When you need background material, consult relevant files in the workspace and public NumericBridge cases.'),
+    lines.push('', text('先根据任务确定交付物和验证方法，再使用已授权的资源执行。若缺少运行条件，给出本地可行的步骤，并说明还需要什么。',
+      'Identify the deliverable and how to verify it, then work with the authorized resources. If a prerequisite is missing, give the steps that can run locally and explain what else is needed.'),
+      text('需要背景资料时，可查阅工作目录中的相关材料或参考 NumericBridge 公开案例。',
+        'For background, consult relevant workspace files or the public NumericBridge cases.') + ' https://numericbridge.com/#/cases',
       text('按上述目标交付。对于标准 A/B 评测，在原始工作负载上按固定验收标准复验。',
         'Deliver the requested outcome. For a standard A/B evaluation, verify the original workload against its fixed acceptance criterion.'),
       text('在本地交付结果、复现配置和证据路径。如果中途暂停，保存检查点，说明阻塞原因和下一步。',
-        'Deliver the results, reproducible configuration and evidence paths locally. If paused, save a checkpoint with the blocker and next action.'));
+        'Deliver the results, reproducible configuration and evidence paths locally. If paused, save a checkpoint with the blocker and next action.'),
+      '', text('按需查阅 NumericBridge 的详细工作流说明。', 'Consult the NumericBridge workflow guide if you need more detail.'), workflowGuide);
     return lines.join('\n');
   }
 
@@ -54,8 +56,6 @@
     document.title = text('快速开始', 'Quick Start') + ' · NumericBridge';
     for (const {element, zh} of translations) element.textContent = text(zh, element.dataset.en);
     for (const {element, zh} of placeholders) element.placeholder = text(zh, element.dataset.enPlaceholder);
-    get('qs-install').href = 'https://github.com/FreedomIntelligence/NumericBridge/blob/workflow-v0.2.0/' +
-      text('README.zh-CN.md#快速开始', 'README.md#getting-started');
     refreshPrompt();
   }
 

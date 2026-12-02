@@ -48,7 +48,14 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   assert.equal(await prompt.inputValue(), '');
   assert.ok(await copy.isDisabled());
   await page.getByRole('button', {name: 'Use example'}).click();
-  assert.ok((await prompt.inputValue()).includes('Qwen/Qwen3-0.6B'));
+  const examplePrompt = await prompt.inputValue();
+  assert.ok(examplePrompt.includes('Qwen/Qwen3-0.6B'));
+  assert.match(examplePrompt, /how to verify it/);
+  assert.doesNotMatch(examplePrompt, /starting with the numericbridge skill/i);
+  const guideUrl = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/workflow-v0.2.0/skills/numericbridge/SKILL.md';
+  assert.ok(examplePrompt.includes(guideUrl));
+  const guide = page.locator('section.guide');
+  assert.match(await guide.innerText(), /new conversation.*paste and send/s);
   const requirement = 'Prepare a reusable BF16 launch configuration <example> & document it';
   await page.getByLabel('What would you like NumericBridge to help you do?').fill(requirement);
   await page.locator('#qs-form summary').click();
@@ -87,7 +94,9 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   assert.ok(translated.includes('算力平台 B · 访问方式：Slurm queue ascend-lab'));
   assert.deepEqual(translated.split('\n').filter(line => line.includes('vLLM')), ['共用适配库：vLLM']);
   assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN');
-  assert.equal(await page.locator('#guide-title + ol > li').count(), 3);
+  assert.match(await guide.innerText(), /新建会话.*粘贴并发送/s);
+  assert.ok(translated.includes(guideUrl));
+  assert.doesNotMatch(translated, /从 numericbridge Skill 开始/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: undefined}); });
   await copy.click();
@@ -100,7 +109,7 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   const chosenTheme = await page.locator('html').getAttribute('data-theme');
   await header.getByRole('link', {name: '案例库', exact: true}).click();
   await page.locator('#nav [data-route="cases"][aria-current="page"]').waitFor();
-  assert.equal(new URL(page.url()).hash, '#/cases');
+  assert.equal(new URL(page.url()).hash.split('?')[0], '#/cases');
   assert.equal(await page.locator('html').getAttribute('data-theme'), chosenTheme);
   assert.deepEqual(errors, []);
 });

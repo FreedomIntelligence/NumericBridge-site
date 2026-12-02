@@ -8,8 +8,8 @@
   <title>快速开始 · NumericBridge</title>
   <meta name="theme-color" content="#f7f5f2">
   <link rel="stylesheet" href="./site-header.css?v=1">
-  <link rel="stylesheet" href="./quickstart.css?v=4">
-  <script defer src="./quickstart.js?v=3"></script>
+  <link rel="stylesheet" href="./quickstart.css?v=5">
+  <script defer src="./quickstart.js?v=4"></script>
   <link rel="icon" type="image/x-icon" href="./assets/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" href="./assets/favicon.png" sizes="96x96">
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" sizes="any">
@@ -21,7 +21,7 @@
   <main class="wrap">
     <header class="intro">
       <h1 data-en="Quick Start">快速开始</h1>
-      <p data-en="Describe what you want to accomplish, then copy the prompt into your coding agent to start the NumericBridge workflow.">写下你希望完成的任务，把生成的提示词复制到编程助手中，启动 NumericBridge 工作流。</p>
+      <p data-en="Describe your task to generate a prompt you can use in a new conversation with your coding agent.">写下你希望完成的任务，即可生成一段能直接用于编程助手新会话的提示词。</p>
     </header>
     <noscript><p>请启用 JavaScript 生成提示词，或使用<a href="https://github.com/FreedomIntelligence/NumericBridge/blob/workflow-v0.2.0/skills/numericbridge/references/prompt-template.md">中英双语任务模板 / Task template</a>。</p></noscript>
     <div class="workspace">
@@ -55,12 +55,10 @@
         <p id="qs-status" role="status" aria-live="polite"></p>
       </section>
     </div>
-    <section class="guide" aria-labelledby="guide-title"><h2 id="guide-title" data-en="Use your prompt">如何使用提示词</h2>
-      <ol>
-        <li><h3 data-en="Load NumericBridge Workflow">加载 NumericBridge Workflow</h3><p data-en="Download the workflow ZIP and its .zip.sha256 file from the release. Verify the checksum, unzip it, then load all five skill directories together in an Agent Skills–compatible client.">从发行页下载工作流 ZIP 和对应的 .zip.sha256 校验文件。校验并解压后，在支持 Agent Skills 的客户端中一起加载包内五个 Skill 目录。</p><div class="guide-links"><a href="https://github.com/FreedomIntelligence/NumericBridge/releases/tag/workflow-v0.2.0" data-en="Download v0.2.0">下载 v0.2.0</a><a id="qs-install" href="https://github.com/FreedomIntelligence/NumericBridge/blob/workflow-v0.2.0/README.zh-CN.md#快速开始" data-en="Verification and setup">校验与安装说明</a></div></li>
-        <li><h3 data-en="Start a conversation in your workspace">在工作目录里新建对话</h3><p data-en="Open your workspace in a coding agent such as Claude Code or Codex and paste the prompt. When the task needs compute, confirm the shared framework and how to access each platform.">用编程助手（如 Claude Code 或 Codex）打开工作目录，新建对话并粘贴提示词。需要运行任务时，和助手核对本次任务的适配库以及各算力平台的访问方式。</p></li>
-        <li><h3 data-en="Review the result and evidence">查看结果与证据</h3><p data-en="Ask the agent for the local report and evidence paths. For A/B tests, check the original workload and acceptance result. If the run pauses, resume from the saved checkpoint and next action.">让助手给出本地报告及证据路径。做 A/B 评测时，核对原始工作负载和验收结果。若中途暂停，从保存的检查点和下一步继续。</p></li>
-      </ol>
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title" data-en="Use your prompt">如何使用提示词</h2>
+      <p data-en="Click “Copy prompt”, start a new conversation in a coding agent such as Codex or Claude Code, then paste and send the prompt as your first message.">点击「复制提示词」，在 Codex、Claude Code 等编程助手中新建会话，把提示词作为第一条消息粘贴并发送。</p>
+      <p data-en="If you want the agent to run code, start the conversation in your project directory and provide access to the compute platform as needed.">需要助手实际运行代码时，从项目目录打开会话，并按需提供算力平台的访问方式。</p>
     </section>
   </main>
 </body>
