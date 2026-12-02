@@ -32,6 +32,8 @@ latter uses the receipt-scoped bearer token. The downloaded private receipt JSON
 contains the token; keep it private and do not commit or share it. The page does
 not persist the token. A receipt means queued for review, not published.
 
+[Quick Start](quickstart.html) builds a prompt locally from the public NumericBridge Workflow task template. It includes the workflow release, setup instructions and next steps for the user’s agent.
+
 Run the frontend tests with `node --test *.test.cjs`.
 
 To include Chrome interaction regressions, set `NUMERICBRIDGE_PREVIEW_URL`

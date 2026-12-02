@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>快速开始 · NumericBridge</title>
+  <link rel="stylesheet" href="./quickstart.css?v=1">
+  <script defer src="./quickstart.js?v=1"></script>
+</head>
+<body>
+  <header class="site"><div class="wrap bar">
+    <a class="brand" href="./" data-home aria-label="NumericBridge"><svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 26Q24 -2 43 26" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M13 16.7V26M35 16.7V26M19 13V26M29 13V26" stroke="currentColor" stroke-width="1.7"/><rect x="7.5" y="32.5" width="4.5" height="5.5" rx=".8" fill="currentColor"/><rect x="36" y="32.5" width="4.5" height="5.5" rx=".8" fill="currentColor"/><rect x="4" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="12.25" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="28.75" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="37" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="20.5" y="22" width="7" height="6.5" rx="1" fill="var(--accent)"/></svg><span><b>NumericBridge</b><small>cross-stack numerics</small></span></a>
+    <nav aria-label="NumericBridge">
+      <a href="./" data-home data-en="Home">首页</a>
+      <a href="./quickstart.html" aria-current="page" data-en="Quick Start">快速开始</a>
+      <a href="./#/cases" data-cases data-en="Cases">案例库</a>
+    </nav>
+    <button type="button" id="qs-language" aria-label="Switch to English">EN</button>
+  </div></header>
+  <main class="wrap">
+    <header class="intro">
+      <h1 data-en="Quick Start">快速开始</h1>
+      <p data-en="Describe a precision task. Copy the prompt into your coding agent to start a NumericBridge workflow.">写下你想做的精度评测或想解决的问题，复制生成的提示词，在自己的编程助手中启动 NumericBridge 工作流。</p>
+    </header>
+    <noscript><p>请启用 JavaScript 生成提示词，或使用<a href="https://github.com/FreedomIntelligence/NumericBridge/blob/workflow-v0.2.0/skills/numericbridge/references/prompt-template.md">中英双语任务模板 / Task template</a>。</p></noscript>
+    <div class="workspace">
+      <section class="panel" aria-labelledby="request-title">
+        <h2 id="request-title" data-en="Your task">填写需求</h2>
+        <form autocomplete="off" id="qs-form">
+          <div class="field-heading"><label for="goal" data-en="What would you like to test or solve?">你想验证什么，或解决什么问题？</label><button type="button" class="text-action" id="qs-example" data-en="Use example">填入示例</button></div>
+          <textarea id="goal" rows="4" required placeholder="例如：同一模型在两套推理环境的输出不同，想定位最早出现数值偏差的位置。" data-en-placeholder="For example, the same model produces different outputs on two inference stacks. Find the first numerical divergence."></textarea>
+          <details><summary data-en="Add model, test environments or constraints (optional)">补充模型、测试环境或限制（选填）</summary>
+            <div class="fields">
+              <label><span data-en="Model / checkpoint">模型 / 检查点</span><input id="model" type="text" placeholder="Qwen/Qwen3-0.6B"></label>
+              <label><span data-en="Workload">任务类型</span><select id="workload"><option value="" data-en="Unspecified">未指定</option><option value="inference" data-en="Inference">推理</option><option value="sft" data-en="Supervised fine-tuning (SFT)">监督微调（SFT）</option><option value="rl" data-en="Reinforcement learning (RL)">强化学习（RL）</option></select></label>
+              <label><span data-en="Environment A">环境 A</span><input id="sideA" type="text" placeholder="NVIDIA H100 · vLLM · BF16"></label>
+              <label><span data-en="Environment B">环境 B</span><input id="sideB" type="text" placeholder="Ascend 910C · vLLM Ascend · BF16"></label>
+              <label class="wide"><span data-en="Existing material">已有材料</span><input id="material" type="text" placeholder="案例目录、已有报告或公开链接" data-en-placeholder="Case directory, previous report or public link"></label>
+              <label class="wide"><span data-en="Resources and constraints">可用资源与限制</span><textarea id="limits" rows="2" placeholder="例如：每次限用一张卡，保留现有环境。" data-en-placeholder="For example, use one device at a time and preserve the existing environment."></textarea></label>
+            </div>
+          </details>
+        </form>
+      </section>
+      <section class="panel preview" aria-labelledby="prompt-title">
+        <div class="preview-heading"><h2 id="prompt-title" data-en="Your prompt">生成的提示词</h2><button id="qs-copy" type="button" class="primary" disabled data-en="Copy prompt">复制提示词</button></div>
+        <textarea id="prompt" readonly rows="10" aria-labelledby="prompt-title" placeholder="填写需求后，提示词会在这里实时更新。" data-en-placeholder="Your prompt will appear here as you describe the task."></textarea>
+        <p class="note" data-en="The prompt is generated locally in this tab.">提示词在当前标签页本地生成。</p>
+        <p id="qs-status" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+    <section class="guide" aria-labelledby="guide-title"><h2 id="guide-title" data-en="Use your prompt">如何使用提示词</h2>
+      <ol>
+        <li><h3 data-en="Load NumericBridge Workflow">加载 NumericBridge Workflow</h3><p data-en="Download the workflow ZIP and its .zip.sha256 file from the release. Verify the checksum, unzip it, then load all five skill directories together in an Agent Skills–compatible client.">从发行页下载工作流 ZIP 和对应的 .zip.sha256 校验文件。校验并解压后，在支持 Agent Skills 的客户端中一起加载包内五个 Skill 目录。</p><div class="guide-links"><a href="https://github.com/FreedomIntelligence/NumericBridge/releases/tag/workflow-v0.2.0" data-en="Download v0.2.0">下载 v0.2.0</a><a id="qs-install" href="https://github.com/FreedomIntelligence/NumericBridge/blob/workflow-v0.2.0/README.zh-CN.md#快速开始" data-en="Verification and setup">校验与安装说明</a></div></li>
+        <li><h3 data-en="Start a conversation in your workspace">在工作目录里新建对话</h3><p data-en="Open your test workspace in your coding agent, such as Claude Code or Codex. Paste the full prompt and check the model, stacks and available resources with the agent.">用编程助手（如 Claude Code 或 Codex）打开测试工作目录，新建对话并粘贴完整提示词。和助手核对模型、两端配置及可用资源。</p></li>
+        <li><h3 data-en="Review the result and evidence">查看结果与证据</h3><p data-en="Ask the agent for the local report and evidence paths. For A/B tests, check the original workload and acceptance result. If the run pauses, resume from the saved checkpoint and next action.">让助手给出本地报告及证据路径。做 A/B 评测时，核对原始工作负载和验收结果。若中途暂停，从保存的检查点和下一步继续。</p></li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>
