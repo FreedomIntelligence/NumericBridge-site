@@ -8,8 +8,8 @@
   <title>快速开始 · NumericBridge</title>
   <meta name="theme-color" content="#f7f5f2">
   <link rel="stylesheet" href="./site-header.css?v=1">
-  <link rel="stylesheet" href="./quickstart.css?v=5">
-  <script defer src="./quickstart.js?v=5"></script>
+  <link rel="stylesheet" href="./quickstart.css?v=6">
+  <script defer src="./quickstart.js?v=6"></script>
   <link rel="icon" type="image/x-icon" href="./assets/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" href="./assets/favicon.png" sizes="96x96">
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" sizes="any">
@@ -21,36 +21,38 @@
   <main class="wrap">
     <header class="intro">
       <h1 data-en="Quick Start">快速开始</h1>
-      <p data-en="Describe your task to generate a prompt you can use in a new conversation with your coding agent.">写下你希望完成的任务，即可生成一段能直接用于编程助手新会话的提示词。</p>
+      <p data-en="Enter your task and run requirements to generate a prompt for a new conversation with your coding agent.">填写任务目标和执行条件，生成可直接粘贴到编程助手新会话的提示词。</p>
     </header>
     <noscript><p>请启用 JavaScript 生成提示词，或使用<a href="https://github.com/FreedomIntelligence/NumericBridge/blob/7970aef5534029dd7968f8ef4e5547de06744c05/skills/numericbridge/references/prompt-template.md">中英双语任务模板 / Task template</a>。</p></noscript>
     <div class="workspace">
       <section class="panel" aria-labelledby="request-title">
         <h2 id="request-title" data-en="Your task">填写需求</h2>
         <form autocomplete="off" id="qs-form">
-          <div class="field-heading"><label for="goal" data-en="What would you like NumericBridge to help you do?">你希望 NumericBridge 帮你完成什么任务？</label><button type="button" class="text-action" id="qs-example" data-en="Use example">填入示例</button></div>
+          <div class="field-heading"><label for="goal" data-en="What would you like NumericBridge to help you do?">你希望 NumericBridge 帮你完成什么任务？</label><button type="button" class="text-action" id="qs-example" data-en="Use example goal">填入示例目标</button></div>
           <textarea id="goal" rows="4" required placeholder="我想在自己的算力平台上运行模型，并得到一份可复用的启动配置。" data-en-placeholder="I want to run a model on my compute platform and get a reusable launch configuration."></textarea>
-          <details><summary data-en="Add a model, framework, compute platforms or constraints (optional)">补充模型、适配库、算力平台或限制（选填）</summary>
+          <section class="requirements" aria-labelledby="requirements-title">
+            <h3 id="requirements-title" data-en="Run requirements (required)">执行条件（必填）</h3>
             <div class="fields">
-              <label><span data-en="Model / checkpoint">模型 / 检查点</span><input id="model" type="text" placeholder="Qwen/Qwen3-0.6B"></label>
-              <label><span data-en="Workload">任务类型</span><select id="workload"><option value="" data-en="Unspecified">未指定</option><option value="inference" data-en="Inference">推理</option><option value="sft" data-en="Supervised fine-tuning (SFT)">监督微调（SFT）</option><option value="rl" data-en="Reinforcement learning (RL)">强化学习（RL）</option></select></label>
-              <label class="wide"><span data-en="Shared framework">共用适配库</span><input id="framework" type="text" placeholder="vLLM / SGLang"></label>
+              <label><span data-en="Model / checkpoint">模型 / 检查点</span><input id="model" type="text" required placeholder="Qwen/Qwen3-0.6B"></label>
+              <label><span data-en="Workload">任务类型</span><select id="workload" required><option value="" data-en="Select a workload">请选择任务类型</option><option value="inference" data-en="Inference">推理</option><option value="sft" data-en="Supervised fine-tuning (SFT)">监督微调（SFT）</option><option value="rl" data-en="Reinforcement learning (RL)">强化学习（RL）</option><option value="other" data-en="Other (see task goal)">其他（见任务目标）</option></select></label>
+              <label><span data-en="Shared framework">共用适配库</span><input id="framework" type="text" required placeholder="vLLM / SGLang"></label>
+              <label><span data-en="Number of compute platforms">算力平台数量</span><select id="platform-count" required><option value="" data-en="Select platform count">请选择平台数量</option><option value="1" data-en="One platform">单平台</option><option value="2" data-en="Two platforms (A/B)">双平台（A/B）</option></select></label>
               <fieldset class="platform">
                 <legend data-en="Compute platform A">算力平台 A</legend>
-                <label><span data-en="Access method">访问方式</span><input id="accessA" type="text" placeholder="本机，或 SSH 配置中的别名" data-en-placeholder="Local machine or configured SSH alias"></label>
+                <label><span data-en="Access method">访问方式</span><input id="accessA" type="text" required placeholder="本机、SSH 别名或调度队列名" data-en-placeholder="Local machine, SSH alias or scheduler queue"></label>
               </fieldset>
-              <fieldset class="platform">
+              <fieldset class="platform" id="platform-b" hidden disabled>
                 <legend data-en="Compute platform B">算力平台 B</legend>
-                <label><span data-en="Access method">访问方式</span><input id="accessB" type="text" placeholder="调度队列名或 SSH 别名" data-en-placeholder="Scheduler queue name or SSH alias"></label>
+                <label><span data-en="Access method">访问方式</span><input id="accessB" type="text" required placeholder="本机、SSH 别名或调度队列名" data-en-placeholder="Local machine, SSH alias or scheduler queue"></label>
               </fieldset>
-              <label class="wide"><span data-en="Resources and constraints">可用资源与限制</span><textarea id="limits" rows="2" placeholder="例如：每次限用一张卡，保留现有环境。" data-en-placeholder="For example, use one device at a time and preserve the existing environment."></textarea></label>
+              <label class="wide"><span data-en="Resources and constraints">可用资源与限制</span><textarea id="limits" rows="2" required placeholder="例如「限用一张卡」或「无额外限制」" data-en-placeholder="For example, one device only or no additional constraints"></textarea></label>
             </div>
-          </details>
+          </section>
         </form>
       </section>
       <section class="panel preview" aria-labelledby="prompt-title">
         <div class="preview-heading"><h2 id="prompt-title" data-en="Your prompt">生成的提示词</h2><button id="qs-copy" type="button" class="primary" disabled data-en="Copy prompt">复制提示词</button></div>
-        <textarea id="prompt" readonly rows="10" aria-labelledby="prompt-title" placeholder="填写需求后，提示词会在这里实时更新。" data-en-placeholder="Your prompt will appear here as you describe the task."></textarea>
+        <textarea id="prompt" readonly rows="10" aria-labelledby="prompt-title" aria-describedby="qs-status" placeholder="填齐任务目标和执行条件后，这里会生成提示词。" data-en-placeholder="Your prompt will appear here once all required fields are complete."></textarea>
         <p class="note" data-en="The prompt is generated locally in this tab.">提示词在当前标签页本地生成。</p>
         <p id="qs-status" role="status" aria-live="polite"></p>
       </section>
@@ -58,7 +60,7 @@
     <section class="guide" aria-labelledby="guide-title">
       <h2 id="guide-title" data-en="Use your prompt">如何使用提示词</h2>
       <p data-en="Click “Copy prompt”, start a new conversation in a coding agent such as Codex or Claude Code, then paste and send the prompt as your first message.">点击「复制提示词」，在 Codex、Claude Code 等编程助手中新建会话，把提示词作为第一条消息粘贴并发送。</p>
-      <p data-en="If you want the agent to run code, start the conversation in your project directory and provide access to the compute platform as needed.">需要助手实际运行代码时，从项目目录打开会话，并按需提供算力平台的访问方式。</p>
+      <p data-en="To run the task, open the conversation in the project directory that can access the platforms you specified.">执行任务时，从能访问所填算力平台的项目目录打开会话。</p>
     </section>
   </main>
 </body>

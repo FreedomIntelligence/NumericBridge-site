@@ -4,6 +4,8 @@
   const get = id => document.getElementById(id);
   const form = get('qs-form');
   const goal = get('goal');
+  const platformCount = get('platform-count');
+  const platformB = get('platform-b');
   const preview = get('prompt');
   const copy = get('qs-copy');
   const example = get('qs-example');
@@ -15,23 +17,20 @@
 
   const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/7970aef5534029dd7968f8ef4e5547de06744c05/skills/numericbridge/SKILL.md';
 
-  function buildPrompt() {
-    const request = goal.value.trim();
-    if (!request) return '';
+  function fieldName(field) {
+    if (field === goal) return text('任务目标', 'Task goal');
+    const name = field.labels[0].querySelector('span').textContent;
+    const platform = field.closest('.platform')?.querySelector('legend').textContent;
+    return platform ? platform + ' · ' + name : name;
+  }
+
+  function buildPrompt(fields) {
     const lines = [text('请用 NumericBridge 帮我完成以下任务。',
-      'Help me complete the following task using NumericBridge.'), '', request];
-    const context = [];
-    for (const label of form.querySelectorAll('details label')) {
-      const field = label.control;
-      const value = field.value.trim();
-      if (!value) continue;
-      const platform = label.closest('fieldset')?.querySelector('legend').textContent;
-      const fieldName = label.querySelector('span').textContent;
-      const name = platform ? platform + ' · ' + fieldName : fieldName;
-      const answer = field.tagName === 'SELECT' ? field.selectedOptions[0].textContent : value;
-      context.push(name + text('：', ': ') + answer);
+      'Help me complete the following task using NumericBridge.'), '', goal.value.trim(), ''];
+    for (const field of fields) {
+      const value = field.tagName === 'SELECT' ? field.selectedOptions[0].textContent : field.value.trim();
+      lines.push(fieldName(field) + text('：', ': ') + value);
     }
-    if (context.length) lines.push('', ...context);
     lines.push('', text('先根据任务确定交付物和验证方法，再在已授权的账号、队列和设备配额内执行。若缺少运行条件，给出本地可行的步骤，并说明还需要什么。',
       'Identify the deliverable and how to verify it, then work within the authorized accounts, queues and device quotas. If a prerequisite is missing, give the steps that can run locally and explain what else is needed.'),
       text('获得后台运行授权后，可在授权范围内继续任务。传输证据时，只把获准的内容发送到指定目的地。',
@@ -48,10 +47,17 @@
 
   function refreshPrompt() {
     revision++;
-    preview.value = buildPrompt();
-    copy.disabled = !preview.value;
-    example.hidden = Boolean(preview.value);
-    status.textContent = '';
+    const twoPlatforms = platformCount.value === '2';
+    platformB.hidden = !twoPlatforms;
+    platformB.disabled = !twoPlatforms;
+    const fields = Array.from(form.querySelectorAll('.requirements [required]:enabled'));
+    const missing = [goal, ...fields].find(field => !field.value.trim());
+    preview.value = missing ? '' : buildPrompt(fields);
+    copy.disabled = Boolean(missing);
+    example.hidden = Boolean(goal.value.trim());
+    const nextField = missing ? fieldName(missing) : '';
+    const message = missing ? text('请填写「' + nextField + '」。', 'Complete “' + nextField + '”.') : '';
+    if (status.textContent !== message) status.textContent = message;
   }
 
   function renderLanguage() {
@@ -71,7 +77,9 @@
   });
   document.addEventListener('nb-language-change', renderLanguage);
   copy.addEventListener('click', async () => {
-    const attempt = ++revision;
+    refreshPrompt();
+    if (copy.disabled) return;
+    const attempt = revision;
     try {
       await navigator.clipboard.writeText(preview.value);
       if (attempt === revision) status.textContent = text('已复制提示词', 'Prompt copied');
