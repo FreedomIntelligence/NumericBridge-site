@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <title>快速开始 · NumericBridge</title>
-  <link rel="stylesheet" href="./quickstart.css?v=2">
+  <link rel="stylesheet" href="./quickstart.css?v=3">
   <script defer src="./quickstart.js?v=2"></script>
 </head>
 <body>
@@ -31,23 +31,18 @@
         <form autocomplete="off" id="qs-form">
           <div class="field-heading"><label for="goal" data-en="What would you like NumericBridge to help you do?">你希望 NumericBridge 帮你完成什么任务？</label><button type="button" class="text-action" id="qs-example" data-en="Use example">填入示例</button></div>
           <textarea id="goal" rows="4" required placeholder="我想在自己的算力平台上运行模型，并得到一份可复用的启动配置。" data-en-placeholder="I want to run a model on my compute platform and get a reusable launch configuration."></textarea>
-          <details><summary data-en="Add a model, compute platforms, software stacks or constraints (optional)">补充模型、算力平台、软件栈或限制（选填）</summary>
+          <details><summary data-en="Add a model, framework, compute platforms or constraints (optional)">补充模型、适配库、算力平台或限制（选填）</summary>
             <div class="fields">
               <label><span data-en="Model / checkpoint">模型 / 检查点</span><input id="model" type="text" placeholder="Qwen/Qwen3-0.6B"></label>
               <label><span data-en="Workload">任务类型</span><select id="workload"><option value="" data-en="Unspecified">未指定</option><option value="inference" data-en="Inference">推理</option><option value="sft" data-en="Supervised fine-tuning (SFT)">监督微调（SFT）</option><option value="rl" data-en="Reinforcement learning (RL)">强化学习（RL）</option></select></label>
-              <fieldset class="wide platform">
+              <label class="wide"><span data-en="Shared framework">共用适配库</span><input id="framework" type="text" placeholder="vLLM / SGLang"></label>
+              <fieldset class="platform">
                 <legend data-en="Compute platform A">算力平台 A</legend>
-                <div class="fields">
-                  <label><span data-en="Access method">访问方式</span><input id="accessA" type="text" placeholder="本机，或 SSH 配置中的别名" data-en-placeholder="Local machine or configured SSH alias"></label>
-                  <label><span data-en="Software stack (libraries)">软件栈（适配库）</span><input id="stackA" type="text" placeholder="vLLM 或 SGLang" data-en-placeholder="vLLM or SGLang"></label>
-                </div>
+                <label><span data-en="Access method">访问方式</span><input id="accessA" type="text" placeholder="本机，或 SSH 配置中的别名" data-en-placeholder="Local machine or configured SSH alias"></label>
               </fieldset>
-              <fieldset class="wide platform">
+              <fieldset class="platform">
                 <legend data-en="Compute platform B">算力平台 B</legend>
-                <div class="fields">
-                  <label><span data-en="Access method">访问方式</span><input id="accessB" type="text" placeholder="调度队列名或 SSH 别名" data-en-placeholder="Scheduler queue name or SSH alias"></label>
-                  <label><span data-en="Software stack (libraries)">软件栈（适配库）</span><input id="stackB" type="text" placeholder="vLLM + vllm-ascend"></label>
-                </div>
+                <label><span data-en="Access method">访问方式</span><input id="accessB" type="text" placeholder="调度队列名或 SSH 别名" data-en-placeholder="Scheduler queue name or SSH alias"></label>
               </fieldset>
               <label class="wide"><span data-en="Resources and constraints">可用资源与限制</span><textarea id="limits" rows="2" placeholder="例如：每次限用一张卡，保留现有环境。" data-en-placeholder="For example, use one device at a time and preserve the existing environment."></textarea></label>
             </div>
@@ -64,7 +59,7 @@
     <section class="guide" aria-labelledby="guide-title"><h2 id="guide-title" data-en="Use your prompt">如何使用提示词</h2>
       <ol>
         <li><h3 data-en="Load NumericBridge Workflow">加载 NumericBridge Workflow</h3><p data-en="Download the workflow ZIP and its .zip.sha256 file from the release. Verify the checksum, unzip it, then load all five skill directories together in an Agent Skills–compatible client.">从发行页下载工作流 ZIP 和对应的 .zip.sha256 校验文件。校验并解压后，在支持 Agent Skills 的客户端中一起加载包内五个 Skill 目录。</p><div class="guide-links"><a href="https://github.com/FreedomIntelligence/NumericBridge/releases/tag/workflow-v0.2.0" data-en="Download v0.2.0">下载 v0.2.0</a><a id="qs-install" href="https://github.com/FreedomIntelligence/NumericBridge/blob/workflow-v0.2.0/README.zh-CN.md#快速开始" data-en="Verification and setup">校验与安装说明</a></div></li>
-        <li><h3 data-en="Start a conversation in your workspace">在工作目录里新建对话</h3><p data-en="Open your workspace in a coding agent such as Claude Code or Codex and paste the prompt. When the task needs compute, confirm how to access each platform you plan to use and which software stack to run.">用编程助手（如 Claude Code 或 Codex）打开工作目录，新建对话并粘贴提示词。需要运行任务时，和助手核对所用算力平台的访问方式与软件栈。</p></li>
+        <li><h3 data-en="Start a conversation in your workspace">在工作目录里新建对话</h3><p data-en="Open your workspace in a coding agent such as Claude Code or Codex and paste the prompt. When the task needs compute, confirm the shared framework and how to access each platform.">用编程助手（如 Claude Code 或 Codex）打开工作目录，新建对话并粘贴提示词。需要运行任务时，和助手核对本次任务的适配库以及各算力平台的访问方式。</p></li>
         <li><h3 data-en="Review the result and evidence">查看结果与证据</h3><p data-en="Ask the agent for the local report and evidence paths. For A/B tests, check the original workload and acceptance result. If the run pauses, resume from the saved checkpoint and next action.">让助手给出本地报告及证据路径。做 A/B 评测时，核对原始工作负载和验收结果。若中途暂停，从保存的检查点和下一步继续。</p></li>
       </ol>
     </section>
