@@ -21,13 +21,29 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
     Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async value => { window.copied = value; }}});
   });
   await page.goto(new URL('?lang=en#/', origin).href);
-  const cta = page.locator('#v-home .home-start');
+  const header = page.locator('header.site');
+  const cta = header.getByRole('link', {name: 'Quick Start', exact: true});
+  const mainLinks = header.locator('#nav a');
   await cta.waitFor();
-  assert.equal(await page.locator('#nav [data-route="quickstart"]').getAttribute('href'), await cta.getAttribute('href'));
+  const routes = ['', 'how', 'cases', 'compare', 'upstream'];
+  const labels = ['Home', 'Framework Implementation', 'Cases', 'Hardware Comparison', 'Upstream PRs'];
+  assert.deepEqual(await mainLinks.allTextContents(), labels);
+  assert.equal(await cta.evaluate(link => link === link.parentElement.lastElementChild), true);
+  assert.equal(await cta.evaluate(link => getComputedStyle(link).backgroundColor), 'rgb(201, 35, 54)');
   await cta.click();
   await page.getByRole('heading', {name: 'Quick Start', exact: true}).waitFor();
+  assert.deepEqual(await mainLinks.allTextContents(), labels);
+  assert.deepEqual(await mainLinks.evaluateAll(links => links.map(link => new URL(link.href).hash)), routes.map(route => '#/' + route));
+  assert.equal(await cta.getAttribute('aria-current'), 'page');
   const copy = page.locator('#qs-copy'), prompt = page.locator('#prompt'), goal = page.locator('#goal');
-  page.on('request', request => requests.push(request.url()));
+  // Chrome may fetch the external brand icon after the page is interactive.
+  // Form edits must still make no requests beyond these fixed, same-origin icons.
+  const iconURLs = new Set(['favicon.svg', 'favicon.png', 'favicon.ico', 'apple-touch-icon.png']
+    .map(name => new URL('assets/' + name, origin).href));
+  page.on('request', request => {
+    if (request.method() === 'GET' && iconURLs.has(request.url())) return;
+    requests.push(request.url());
+  });
   await goal.fill('  ');
   assert.equal(await prompt.inputValue(), '');
   assert.ok(await copy.isDisabled());
@@ -60,7 +76,9 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   await copy.click();
   await page.getByText('Prompt copied', {exact: true}).waitFor();
   assert.equal(await page.evaluate(() => window.copied), await prompt.inputValue());
-  await page.locator('#qs-language').click();
+  await header.locator('#theme').click();
+  await header.locator('#langBtn').click();
+  assert.deepEqual(await mainLinks.allTextContents(), ['首页', '框架实现', '案例库', '硬件平台比较', '上游贡献']);
   assert.equal(await goal.inputValue(), requirement);
   const translated = await prompt.inputValue();
   assert.match(translated, /可用资源与限制：One hour/);
@@ -79,5 +97,10 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   assert.ok(await copy.isDisabled());
   assert.equal(await prompt.inputValue(), '');
   assert.deepEqual(requests, []);
+  const chosenTheme = await page.locator('html').getAttribute('data-theme');
+  await header.getByRole('link', {name: '案例库', exact: true}).click();
+  await page.locator('#nav [data-route="cases"][aria-current="page"]').waitFor();
+  assert.equal(new URL(page.url()).hash, '#/cases');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), chosenTheme);
   assert.deepEqual(errors, []);
 });
