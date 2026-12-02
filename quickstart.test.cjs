@@ -52,8 +52,9 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   assert.ok(examplePrompt.includes('Qwen/Qwen3-0.6B'));
   assert.match(examplePrompt, /how to verify it/);
   assert.doesNotMatch(examplePrompt, /starting with the numericbridge skill/i);
-  const guideUrl = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/workflow-v0.2.0/skills/numericbridge/SKILL.md';
+  const guideUrl = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/7970aef5534029dd7968f8ef4e5547de06744c05/skills/numericbridge/SKILL.md';
   assert.ok(examplePrompt.includes(guideUrl));
+  assert.match(examplePrompt, /approved evidence to its authorized destination/);
   const guide = page.locator('section.guide');
   assert.match(await guide.innerText(), /new conversation.*paste and send/s);
   const requirement = 'Prepare a reusable BF16 launch configuration <example> & document it';
@@ -96,6 +97,7 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN');
   assert.match(await guide.innerText(), /新建会话.*粘贴并发送/s);
   assert.ok(translated.includes(guideUrl));
+  assert.match(translated, /只把获准的内容发送到指定目的地/);
   assert.doesNotMatch(translated, /从 numericbridge Skill 开始/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: undefined}); });

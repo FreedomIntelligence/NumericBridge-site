@@ -13,7 +13,7 @@
   let revision = 0;
   const text = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
 
-  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/workflow-v0.2.0/skills/numericbridge/SKILL.md';
+  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/7970aef5534029dd7968f8ef4e5547de06744c05/skills/numericbridge/SKILL.md';
 
   function buildPrompt() {
     const request = goal.value.trim();
@@ -32,8 +32,10 @@
       context.push(name + text('：', ': ') + answer);
     }
     if (context.length) lines.push('', ...context);
-    lines.push('', text('先根据任务确定交付物和验证方法，再使用已授权的资源执行。若缺少运行条件，给出本地可行的步骤，并说明还需要什么。',
-      'Identify the deliverable and how to verify it, then work with the authorized resources. If a prerequisite is missing, give the steps that can run locally and explain what else is needed.'),
+    lines.push('', text('先根据任务确定交付物和验证方法，再在已授权的账号、队列和设备配额内执行。若缺少运行条件，给出本地可行的步骤，并说明还需要什么。',
+      'Identify the deliverable and how to verify it, then work within the authorized accounts, queues and device quotas. If a prerequisite is missing, give the steps that can run locally and explain what else is needed.'),
+      text('获得后台运行授权后，可在授权范围内继续任务。传输证据时，只把获准的内容发送到指定目的地。',
+        'Continue in the background when authorized for this task. Transfer only the approved evidence to its authorized destination.'),
       text('需要背景资料时，可查阅工作目录中的相关材料或参考 NumericBridge 公开案例。',
         'For background, consult relevant workspace files or the public NumericBridge cases.') + ' https://numericbridge.com/#/cases',
       text('按上述目标交付。对于标准 A/B 评测，在原始工作负载上按固定验收标准复验。',
