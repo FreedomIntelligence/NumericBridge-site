@@ -14,6 +14,7 @@
 try { const t = localStorage.getItem("nf-theme"); if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
 document.documentElement.classList.add("js");
 </script>
+<link rel="stylesheet" href="./site-header.css?v=1">
 <link rel="stylesheet" href="./cases.css?v=case-ascend-mark-v1">
 <style>
 /* NumericBridge v2 — AccelMark's information architecture (results / compare /
@@ -97,11 +98,7 @@ br.d{display:inline}
 .note{font-size:12.5px;line-height:1.8;color:var(--faint)}
 .note b,.sub b,.lead b{color:var(--ink);font-weight:500}
 
-/* ---------- header (frosted reading bar) ---------- */
-.site{position:sticky;top:0;z-index:50;height:var(--hdr);background:var(--bar-bg);border-bottom:1px solid var(--line);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%)}
-.site .wrap{height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:28px}
-.site .brand{justify-self:start}
-.site .acts{justify-self:end}
+/* ---------- brand and drawer controls ---------- */
 .brand{display:inline-flex;align-items:center;gap:12px;white-space:nowrap}
 .brand-mark{display:block;width:36px;height:36px;flex:none;color:var(--ink);transition:transform .25s}
 .brand:hover .brand-mark{transform:translateY(-1px) rotate(-3deg)}
@@ -111,17 +108,8 @@ br.d{display:inline}
 @media (prefers-reduced-motion:reduce){.mascot .mf{animation:none}}
 .brand b{display:block;font:600 12px/1.25 var(--display);letter-spacing:.14em;text-transform:uppercase}
 .brand small{display:block;font:400 9px/1.4 var(--mono);letter-spacing:.1em;color:var(--faint);text-transform:uppercase}
-.nav{display:flex;gap:26px;justify-content:center;min-width:0}
-.nav a{position:relative;font-size:13px;color:var(--muted);padding:6px 0;white-space:nowrap;transition:color .2s}
-.nav a:hover{color:var(--red)}
-.nav a[aria-current="page"]{color:var(--ink)}
-.nav a[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--red)}
-.acts{display:flex;align-items:center;gap:10px}
 .iconbtn{display:grid;place-content:center;width:36px;height:36px;border:1px solid var(--line);border-radius:4px;color:var(--muted);font-size:15px;transition:border-color .2s,color .2s}
 .iconbtn:hover{border-color:var(--ink);color:var(--ink)}
-.langbtn{width:auto;min-width:40px;padding:0 9px;font:500 11px/1 var(--mono);letter-spacing:.06em}
-.acts .github-link{gap:6px}
-.github-link svg{width:16px;height:16px;flex:none;fill:currentColor}
 
 /* ---------- buttons ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:18px;min-height:42px;padding:10px 18px;border:1px solid var(--line);border-radius:4px;font-size:13px;font-weight:500;line-height:1.3;white-space:nowrap;background:transparent;transition:background .2s,border-color .2s,transform .2s,color .2s}
@@ -176,7 +164,6 @@ br.d{display:inline}
 .home-tagline{max-width:1080px;margin:12px auto 0;font-size:28px;font-weight:500;line-height:1.35;text-wrap:balance}
 .home-tagline strong{font-weight:650}
 .home-affiliations{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px;margin:24px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px}
-.home-start{margin-top:20px}
 .home-workflow{margin:0 auto}
 .home-coverage,.home-results{margin-top:48px}
 .home-section-title{position:relative;min-width:0;padding-inline-start:14px;color:var(--ink);font-size:32px;font-weight:650;line-height:1.25}
@@ -1377,10 +1364,6 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 /* ---------- responsive ---------- */
 @media (max-width:1150px){
   :root{--hdr:86px}
-  .site{height:auto}
-  .site .wrap{grid-template-columns:auto auto;gap:6px 12px;padding:10px 0 0}
-  .nav{grid-column:1/-1;grid-row:2;justify-content:flex-start;gap:22px;overflow-x:auto;scrollbar-width:none;padding:2px 0 8px}
-  .nav::-webkit-scrollbar{display:none}
 }
 @media (max-width:1100px){
   .hero-grid{grid-template-columns:1fr;gap:34px}
@@ -1430,22 +1413,9 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 }
 @media (max-width:520px){
   .brand small{display:none}
-  .site .wrap{column-gap:8px}
-  .site .brand,.site .acts{gap:6px}
-  html[lang="en"] .site .nav{gap:9px}
-  html[lang="en"] .site .nav a{font-size:11.5px}
-  #csv{width:34px;padding-inline:0}
-  #csv .csv-label{display:none}
-  .acts .github-link{width:36px;padding-inline:0}
-  .github-link .github-label{display:none}
   .h1{font-size:29px}
   .cta .btn{flex:1 1 auto}
   .pcards,.rcards,.peers{grid-template-columns:1fr}
-}
-@media (max-width:360px){
-  .site .brand-mark{width:28px;height:28px}
-  .site .brand b{font-size:11px;letter-spacing:0}
-  html[lang="en"] .site .nav{gap:4px}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -1466,23 +1436,8 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 </style>
 </head>
 <body>
-<header class="site"><div class="wrap">
-  <a class="brand" href="#/" aria-label="NumericBridge 首页"><svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 26Q24 -2 43 26" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M13 16.7V26M35 16.7V26M19 13V26M29 13V26" stroke="currentColor" stroke-width="1.7"/><rect x="7.5" y="32.5" width="4.5" height="5.5" rx=".8" fill="currentColor"/><rect x="36" y="32.5" width="4.5" height="5.5" rx=".8" fill="currentColor"/><rect x="4" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="12.25" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="28.75" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="37" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="20.5" y="22" width="7" height="6.5" rx="1" fill="var(--red)"/></svg><span><b>NumericBridge</b><small>cross-stack numerics</small></span></a>
-  <nav class="nav" id="nav" aria-label="主导航">
-    <a href="#/" data-route="">首页</a>
-    <a href="./quickstart.html" data-route="quickstart">快速开始</a>
-    <a href="#/how" data-route="how">框架实现</a>
-    <a href="#/cases" data-route="cases">案例库</a>
-    <a href="#/compare" data-route="compare">硬件平台比较</a>
-    <a href="#/upstream" data-route="upstream">上游贡献</a>
-  </nav>
-  <div class="acts">
-    <a class="btn sm ghost github-link" href="https://github.com/FreedomIntelligence/NumericBridge" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.49-2.7-.94-2.7-.94-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.87c.68 0 1.36.09 2 .27 1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.55.73.55 1.48v2.19c0 .21.14.46.55.38A8 8 0 0 0 8 0Z"/></svg><span class="github-label">GitHub</span></a>
-    <button class="btn sm" id="csv" type="button" hidden title="导出 CSV" aria-label="导出 CSV"><span class="csv-label">导出 CSV</span><span aria-hidden="true">↓</span></button>
-    <button class="iconbtn langbtn" id="langBtn" type="button" title="Switch language" aria-label="Switch language">EN</button>
-    <button class="iconbtn" id="theme" title="切换明暗" aria-label="切换明暗">◐</button>
-  </div>
-</div></header>
+<header class="site" data-site-page="board"><div class="site-bar"><a href="./#/">NumericBridge</a><a class="quickstart-link" href="./quickstart.html">快速开始</a></div></header>
+<script src="./site-header.js?v=1"></script>
 
 <main id="main">
   <p class="wrap empty" id="boot" role="status">正在加载…</p>
@@ -1576,7 +1531,7 @@ function bindRecordSearch(input, name, update) {
   });
 }
 
-let LANG = (() => { try { const q = new URLSearchParams(location.search).get("lang") || localStorage.getItem("nb-lang"); return q === "en" ? "en" : "zh"; } catch (e) { return "zh"; } })();
+const LANG = document.documentElement.lang === "en" ? "en" : "zh";
 const tx = (zh, en) => LANG === "en" ? en : zh;
 
 const TASK = { sft: "SFT", inference: tx("推理", "Inference"), rl: "RL" };
@@ -2559,7 +2514,6 @@ RENDER[""] = function renderHome() {
       <h1 class="h1">NumericBridge</h1>
       <p class="home-tagline">${tx('面向推理、训练与强化学习的<strong>跨栈精度对齐</strong>框架与协作社区', 'A framework and collaborative community for <strong>cross-stack precision alignment</strong> in inference, training, and reinforcement learning')}</p>
       <ul class="home-affiliations" aria-label="${tx("参与机构", "Participating institutions")}">${institutions.map(name => `<li>${esc(name)}</li>`).join("")}</ul>
-      <a class="btn primary home-start" href="${LANG === "en" ? "./quickstart.html?lang=en" : "./quickstart.html"}">${tx("快速开始", "Quick Start")} <span aria-hidden="true">→</span></a>
     </header>
     <section class="home-workflow" aria-label="${tx("适配流程", "Adaptation workflow")}" data-ol="${tx("流程概览", "Workflow")}">${sceneFlowHtml()}</section>
     <section class="home-coverage" aria-labelledby="homeCoverageTitle" data-ol="${tx("硬件与软件栈覆盖", "Stack coverage")}">
@@ -4918,42 +4872,17 @@ byId("csv").onclick = () => {
   }
   exportRowsCsv(listView, "numericbridge-comparisons.csv");
 };
-function effectiveDark() { const t = document.documentElement.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
-function syncThemeMeta() { $('meta[name="theme-color"]').setAttribute("content", effectiveDark() ? "#0b0c0e" : "#f7f5f2"); }
-byId("theme").onclick = () => {
-  const next = effectiveDark() ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  try { localStorage.setItem("nf-theme", next); } catch (e) {}
-  syncThemeMeta();
-};
-syncThemeMeta();
 byId("toTop").onclick = e => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); };
 /* page chrome that lives in the static markup */
 document.documentElement.lang = LANG === "en" ? "en" : "zh-CN";
 if (LANG === "en") {
-  const NAV_EN = { "": "Home", quickstart: "Quick Start", cases: "Cases", compare: "Hardware Comparison", upstream: "Upstream PRs", how: "Framework Implementation" };
-  $$("#nav a").forEach(a => { a.textContent = NAV_EN[a.dataset.route] ?? a.textContent; });
-  $('#nav [data-route="quickstart"]').href = "./quickstart.html?lang=en";
   const setT = (id, t) => { const el = byId(id); if (el) el.textContent = t; };
   setT("footCite", "Cite & data"); setT("footCredits", "Community acknowledgments"); setT("footSubmit", "Submit anonymously"); setT("toTop", "Back to top ↑");
   setT("footNote", "Precision evaluations and repairs across hardware and software stacks.");
-  byId("csv").innerHTML = "Export CSV <span>↓</span>";
-  byId("theme").title = "Toggle theme"; byId("theme").setAttribute("aria-label", "Toggle theme");
-  byId("nav").setAttribute("aria-label", "Main"); byId("outline").setAttribute("aria-label", "On this page");
+  byId("outline").setAttribute("aria-label", "On this page");
   $$(".brand").forEach(b => b.setAttribute("aria-label", "NumericBridge home"));
   [["dwPrev", "Previous (k)"], ["dwNext", "Next (j)"], ["dwClose", "Close (Esc)"]].forEach(([id, t]) => { byId(id).title = t; byId(id).setAttribute("aria-label", t); });
 }
-const LB = byId("langBtn");
-LB.textContent = LANG === "en" ? "中" : "EN";
-LB.title = LANG === "en" ? "切换到中文" : "Switch to English";
-LB.setAttribute("aria-label", LB.title);
-LB.onclick = () => {
-  const next = LANG === "en" ? "zh" : "en";
-  try { localStorage.setItem("nb-lang", next); } catch (e) {}
-  const url = new URL(location.href);
-  if (url.searchParams.has("lang") || next === "en") url.searchParams.set("lang", next);
-  location.replace(url.toString());
-};
 /* ---------- English layer: translate rendered text that the templates still
    emit in Chinese. Keys are normalised text with every number replaced by {n};
    values may reuse the numbers in order ({n}) or by position ({1}, {2}…).
@@ -5333,10 +5262,7 @@ byId("boot").remove();
 /* The records are read from the site's own data files, so the board can never
    show a copy that has drifted from what the rest of the site serves. */
 const boot = document.getElementById("boot");
-const bootInEnglish = (() => {
-  try { return (new URLSearchParams(location.search).get("lang") || localStorage.getItem("nb-lang")) === "en"; }
-  catch (e) { return false; }
-})();
+const bootInEnglish = document.documentElement.lang === "en";
 if (bootInEnglish) boot.textContent = "Loading…";
 let bootPending = false, bootStarting = false;
 function bootBoard(retry) {

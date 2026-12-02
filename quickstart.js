@@ -8,18 +8,10 @@
   const copy = get('qs-copy');
   const example = get('qs-example');
   const status = get('qs-status');
-  const languageButton = get('qs-language');
   const translations = Array.from(document.querySelectorAll('[data-en]'), element => ({element, zh: element.textContent}));
   const placeholders = Array.from(document.querySelectorAll('[data-en-placeholder]'), element => ({element, zh: element.placeholder}));
-  let language = new URLSearchParams(location.search).get('lang');
-  try {
-    language ||= localStorage.getItem('nb-lang');
-    const theme = localStorage.getItem('nf-theme');
-    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
-  } catch { /* Preferences are optional. */ }
-  language = language === 'en' ? 'en' : 'zh';
   let revision = 0;
-  const text = (zh, en) => language === 'en' ? en : zh;
+  const text = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
 
   // The public workflow accepts a plain-language task and optional handoff details.
   function buildPrompt() {
@@ -59,14 +51,9 @@
   }
 
   function renderLanguage() {
-    document.documentElement.lang = text('zh-CN', 'en');
     document.title = text('快速开始', 'Quick Start') + ' · NumericBridge';
     for (const {element, zh} of translations) element.textContent = text(zh, element.dataset.en);
     for (const {element, zh} of placeholders) element.placeholder = text(zh, element.dataset.enPlaceholder);
-    languageButton.textContent = text('EN', '中');
-    languageButton.setAttribute('aria-label', text('Switch to English', '切换到中文'));
-    for (const link of document.querySelectorAll('[data-home]')) link.href = './?lang=' + language;
-    document.querySelector('[data-cases]').href = './?lang=' + language + '#/cases';
     get('qs-install').href = 'https://github.com/FreedomIntelligence/NumericBridge/blob/workflow-v0.2.0/' +
       text('README.zh-CN.md#快速开始', 'README.md#getting-started');
     refreshPrompt();
@@ -80,14 +67,7 @@
     refreshPrompt();
     goal.focus();
   });
-  languageButton.addEventListener('click', () => {
-    language = text('en', 'zh');
-    try { localStorage.setItem('nb-lang', language); } catch { /* The URL carries the preference too. */ }
-    const url = new URL(location.href);
-    url.searchParams.set('lang', language);
-    history.replaceState(history.state, '', url);
-    renderLanguage();
-  });
+  document.addEventListener('nb-language-change', renderLanguage);
   copy.addEventListener('click', async () => {
     const attempt = ++revision;
     try {
