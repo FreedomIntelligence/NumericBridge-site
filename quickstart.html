@@ -8,8 +8,8 @@
   <title>快速开始 · NumericBridge</title>
   <meta name="theme-color" content="#f7f5f2">
   <link rel="stylesheet" href="./site-header.css?v=1">
-  <link rel="stylesheet" href="./quickstart.css?v=6">
-  <script defer src="./quickstart.js?v=6"></script>
+  <link rel="stylesheet" href="./quickstart.css?v=7">
+  <script defer src="./quickstart.js?v=7"></script>
   <link rel="icon" type="image/x-icon" href="./assets/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" href="./assets/favicon.png" sizes="96x96">
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" sizes="any">
@@ -31,12 +31,26 @@
           <div class="field-heading"><label for="goal" data-en="What would you like NumericBridge to help you do?">你希望 NumericBridge 帮你完成什么任务？</label><button type="button" class="text-action" id="qs-example" data-en="Use example goal">填入示例目标</button></div>
           <textarea id="goal" rows="4" required placeholder="我想在自己的算力平台上运行模型，并得到一份可复用的启动配置。" data-en-placeholder="I want to run a model on my compute platform and get a reusable launch configuration."></textarea>
           <section class="requirements" aria-labelledby="requirements-title">
-            <h3 id="requirements-title" data-en="Run requirements (required)">执行条件（必填）</h3>
+            <h3 id="requirements-title" data-en="Run requirements">执行条件</h3>
             <div class="fields">
               <label><span data-en="Model / checkpoint">模型 / 检查点</span><input id="model" type="text" required placeholder="Qwen/Qwen3-0.6B"></label>
-              <label><span data-en="Workload">任务类型</span><select id="workload" required><option value="" data-en="Select a workload">请选择任务类型</option><option value="inference" data-en="Inference">推理</option><option value="sft" data-en="Supervised fine-tuning (SFT)">监督微调（SFT）</option><option value="rl" data-en="Reinforcement learning (RL)">强化学习（RL）</option><option value="other" data-en="Other (see task goal)">其他（见任务目标）</option></select></label>
               <label><span data-en="Shared framework">共用适配库</span><input id="framework" type="text" required placeholder="vLLM / SGLang"></label>
-              <label><span data-en="Number of compute platforms">算力平台数量</span><select id="platform-count" required><option value="" data-en="Select platform count">请选择平台数量</option><option value="1" data-en="One platform">单平台</option><option value="2" data-en="Two platforms (A/B)">双平台（A/B）</option></select></label>
+              <fieldset class="choice-group wide">
+                <legend data-en="Workload">任务类型</legend>
+                <div class="choices">
+                  <label><input type="radio" name="workload" value="inference" required><span data-en="Inference">推理</span></label>
+                  <label><input type="radio" name="workload" value="sft" required><span data-en="Supervised fine-tuning (SFT)">监督微调（SFT）</span></label>
+                  <label><input type="radio" name="workload" value="rl" required><span data-en="Reinforcement learning (RL)">强化学习（RL）</span></label>
+                  <label><input type="radio" name="workload" value="other" required><span data-en="Other (see task goal)">其他（见任务目标）</span></label>
+                </div>
+              </fieldset>
+              <fieldset class="choice-group wide">
+                <legend data-en="Number of compute platforms">算力平台数量</legend>
+                <div class="choices">
+                  <label><input type="radio" name="platform-count" value="1" required><span data-en="One platform">单平台</span></label>
+                  <label><input id="two-platforms" type="radio" name="platform-count" value="2" required><span data-en="Two platforms (A/B)">双平台（A/B）</span></label>
+                </div>
+              </fieldset>
               <fieldset class="platform">
                 <legend data-en="Compute platform A">算力平台 A</legend>
                 <label><span data-en="Access method">访问方式</span><input id="accessA" type="text" required placeholder="本机、SSH 别名或调度队列名" data-en-placeholder="Local machine, SSH alias or scheduler queue"></label>
@@ -52,7 +66,7 @@
       </section>
       <section class="panel preview" aria-labelledby="prompt-title">
         <div class="preview-heading"><h2 id="prompt-title" data-en="Your prompt">生成的提示词</h2><button id="qs-copy" type="button" class="primary" disabled data-en="Copy prompt">复制提示词</button></div>
-        <textarea id="prompt" readonly rows="10" aria-labelledby="prompt-title" aria-describedby="qs-status" placeholder="填齐任务目标和执行条件后，这里会生成提示词。" data-en-placeholder="Your prompt will appear here once all required fields are complete."></textarea>
+        <textarea id="prompt" readonly rows="10" aria-labelledby="prompt-title" aria-describedby="qs-status" placeholder="填齐任务目标和执行条件后，这里会生成提示词。" data-en-placeholder="Your prompt will appear here once you enter the task and run details."></textarea>
         <p class="note" data-en="The prompt is generated locally in this tab.">提示词在当前标签页本地生成。</p>
         <p id="qs-status" role="status" aria-live="polite"></p>
       </section>

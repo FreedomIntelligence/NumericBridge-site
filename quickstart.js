@@ -4,7 +4,7 @@
   const get = id => document.getElementById(id);
   const form = get('qs-form');
   const goal = get('goal');
-  const platformCount = get('platform-count');
+  const twoPlatforms = get('two-platforms');
   const platformB = get('platform-b');
   const preview = get('prompt');
   const copy = get('qs-copy');
@@ -19,6 +19,7 @@
 
   function fieldName(field) {
     if (field === goal) return text('任务目标', 'Task goal');
+    if (field.type === 'radio') return field.closest('fieldset').querySelector('legend').textContent;
     const name = field.labels[0].querySelector('span').textContent;
     const platform = field.closest('.platform')?.querySelector('legend').textContent;
     return platform ? platform + ' · ' + name : name;
@@ -28,7 +29,8 @@
     const lines = [text('请用 NumericBridge 帮我完成以下任务。',
       'Help me complete the following task using NumericBridge.'), '', goal.value.trim(), ''];
     for (const field of fields) {
-      const value = field.tagName === 'SELECT' ? field.selectedOptions[0].textContent : field.value.trim();
+      if (field.type === 'radio' && !field.checked) continue;
+      const value = field.type === 'radio' ? field.labels[0].textContent.trim() : field.value.trim();
       lines.push(fieldName(field) + text('：', ': ') + value);
     }
     lines.push('', text('先根据任务确定交付物和验证方法，再在已授权的账号、队列和设备配额内执行。若缺少运行条件，给出本地可行的步骤，并说明还需要什么。',
@@ -47,11 +49,10 @@
 
   function refreshPrompt() {
     revision++;
-    const twoPlatforms = platformCount.value === '2';
-    platformB.hidden = !twoPlatforms;
-    platformB.disabled = !twoPlatforms;
+    platformB.hidden = !twoPlatforms.checked;
+    platformB.disabled = !twoPlatforms.checked;
     const fields = Array.from(form.querySelectorAll('.requirements [required]:enabled'));
-    const missing = [goal, ...fields].find(field => !field.value.trim());
+    const missing = [goal, ...fields].find(field => field.validity.valueMissing || !field.value.trim());
     preview.value = missing ? '' : buildPrompt(fields);
     copy.disabled = Boolean(missing);
     example.hidden = Boolean(goal.value.trim());
