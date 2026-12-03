@@ -51,7 +51,7 @@
       return link;
     }));
     start.textContent = en ? 'Quick Start' : '快速开始';
-    start.href = quickStart ? '#goal' : './quickstart.html?lang=' + language;
+    start.href = quickStart ? '#model' : './quickstart.html?lang=' + language;
     if (quickStart) start.setAttribute('aria-current', 'page');
     langButton.textContent = en ? '中' : 'EN';
     langButton.title = en ? '切换到中文' : 'Switch to English';
