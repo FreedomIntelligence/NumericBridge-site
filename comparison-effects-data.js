@@ -1,0 +1,214 @@
+/* Collect published measurements on demand for the comparison results. */
+(function (root) {
+  'use strict';
+  const cjs = typeof module !== 'undefined' && module.exports;
+  const registerAPI = cjs ? require('./comparison-register.js') : root.NumericBridgeComparisonRegister;
+  const evidenceAPI = cjs ? require('./comparison-case-evidence.js') : root.NumericBridgeComparisonCaseEvidence;
+  const hardware = cjs ? require('./board-data.js') : root.NumericBridgeHardware;
+  const cache = new WeakMap();
+  const list = value => Array.isArray(value) ? value : [];
+  const unique = values => [...new Set(values.filter(Boolean))];
+  const keyOf = ref => ref.kind + ':' + ref.id;
+  const local = (value, lang) => typeof value === 'string' ? value : value?.[lang] || value?.en || value?.zh || '';
+  const finitePair = p => Number.isFinite(p?.before) && Number.isFinite(p?.after);
+  const sources = entity => list(entity?.details?.sources);
+  const caseHref = id => '#/cases/' + encodeURIComponent(id);
+  function evidenceHref(file) {
+    if (typeof file !== 'string' || /[\r\n]|\/(?:private|review|review_evidence|local-only)\//i.test(file)) return '';
+    return /^evidence\/(?:[a-z\d][\w.-]*\/)*[a-z\d][\w.-]*\.(?:json|md)$/i.test(file) ? './' + file : '';
+  }
+
+  function candidateStatus(decision, outcome) {
+    if (decision === 'not-selected' || outcome === 'not-adopted') return 'not-selected';
+    if (decision === 'selected-for-further-study' || decision === 'investigating') return decision;
+    return '';
+  }
+  function stageTitle(stage, status, tx) {
+    const suffix = {'investigating': tx('调查中', 'Investigating'),
+      'not-selected': tx('未采用', 'Not selected'),
+      'selected-for-further-study': tx('待进一步研究', 'Selected for further study')}[status];
+    return suffix && !stage.endsWith(' · ' + suffix) ? stage + ' · ' + suffix : stage;
+  }
+
+  // A case may have several candidates sharing the same acceptance record. Attribute a
+  // decision to a repair only when its own patch or verification bindings agree.
+  function repairDecision(repair, members, outgoing) {
+    const candidates = members.filter(e => e.kind === 'candidate');
+    const refers = (entity, pointer) => sources(entity).some(s => s.kind === 'repair' && s.id === repair.id && pointer.test(s.pointer));
+    const own = candidates.filter(c => refers(c, /^\/repair$/));
+    const checks = members.filter(e => e.kind === 'verification' && refers(e, /^\/validation\/(?:metrics|acceptance)(?:\/|$)/));
+    const boundChecks = checks.flatMap(v => (outgoing.get(keyOf(v)) || [])
+      .filter(l => l.relation === 'verifies' && l.to.kind === 'candidate').map(l => ({id: l.to.id, outcome: v.details.outcome})));
+    const statuses = own.length ? own.flatMap(c => {
+      const results = boundChecks.filter(binding => binding.id === c.id);
+      return results.length ? results.map(r => candidateStatus(c.details.decision, r.outcome)) : [candidateStatus(c.details.decision)];
+    }) : boundChecks.map(r => candidateStatus(candidates.find(c => c.id === r.id)?.details?.decision, r.outcome));
+    if (!statuses.length) {
+      for (const candidate of candidates) {
+        const documented = unique((outgoing.get(keyOf(candidate)) || []).filter(l => l.relation === 'addresses' && l.to.kind === 'issue')
+          .flatMap(l => (outgoing.get(keyOf(l.to)) || []).filter(d => d.relation === 'documents' && d.to.kind === 'repair').map(d => d.to.id)));
+        if (documented.length === 1 && documented[0] === repair.id) statuses.push(candidateStatus(candidate.details?.decision));
+      }
+    }
+    return statuses.length && statuses.every(s => s === statuses[0]) ? statuses[0] : '';
+  }
+
+  // This published gradient row compares two different pairs of arms. Bind this
+  // explanation to the reviewed source bytes; numbers always come from the register.
+  const lfmSourceHash = '6105118d44deda128a76a04ccf96ce01c36e3109ae01c91f9157773ba89da902';
+  function repairReferences(pair, rawMetric, rawRepair, caseRow, lang, tx) {
+    const before = local(rawMetric?.before_reference, lang), after = local(rawMetric?.after_reference, lang);
+    if (before || after) return [before && tx('原始读数参考：', 'Original reference: ') + before,
+      after && tx('候选读数参考：', 'Candidate reference: ') + after].filter(Boolean).join(' · ');
+    if (pair.id !== 'adapter-grad-error') return '';
+    const ref = list(caseRow.evidence).find(s => s.sha256 === lfmSourceHash && evidenceHref(s.file) &&
+      list(rawRepair?.evidence).some(r => (r.url || r.file) === s.file));
+    return ref ? tx('原始读数比较原生梯度与修正梯度；候选读数比较修正梯度与 CPU FP64 参考。',
+      'Original reading compares native and corrected gradients. Candidate reading compares corrected gradients with the CPU FP64 reference.') : '';
+  }
+
+  // Genuinely mixed-device repairs can also publish distinct *per-device* rows.
+  function repairGroups(repair, raw, caseRow, members, outgoing, lang, tx) {
+    const groups = new Map();
+    const decision = repairDecision(repair, members, outgoing);
+    const name = local(raw?.content?.title, lang) || local(repair.title, lang) || repair.id;
+    const title = stageTitle(stageTitle(name, decision, tx), repair.status === 'investigating' ? repair.status : '', tx);
+    const rawMetrics = list(raw?.validation?.metrics).filter(finitePair), seen = new Set();
+    for (const [i, pair] of repair.pairs.filter(finitePair).entries()) {
+      // buildRepairRegister preserves source order. Multiple raw rows can have the
+      // same numbers but different references, even within the same repair.
+      const matches = m => m && m.id === pair.id && m.unit === pair.unit && m.label === pair.label && m.before === pair.before && m.after === pair.after;
+      const metric = matches(rawMetrics[i]) ? rawMetrics[i] : null;
+      if (metric && pair.id) {
+        const identity = JSON.stringify(metric);
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+      }
+      const scope = unique([local(repair.scope, lang) || local(raw?.validation?.scope, lang), local(metric?.scope, lang),
+        repairReferences(pair, metric, raw, caseRow, lang, tx)]).join(' · ');
+      const declared = list(repair.platforms);
+      const named = declared.length > 1 ? hardware.hardwarePlatforms(pair.label).filter(p => declared.includes(p)) : [];
+      const platforms = named.length === 1 && pair.label.startsWith(named[0] + ' ') ? named : declared;
+      const key = JSON.stringify([scope, platforms]);
+      if (!groups.has(key)) groups.set(key, {title, scope, platforms, href: '#/repairs?id=' + encodeURIComponent(repair.id), decision, pairs: []});
+      groups.get(key).pairs.push({...pair});
+    }
+    return [...groups.values()];
+  }
+
+  // Only a score explicitly comparing stacks can inherit the two measured sides
+  // of its source comparison. A CPU oracle and an operator replay have narrower scope.
+  function reportPlatforms(pair, records, file) {
+    const configurations = records.flatMap(c => c.configurations);
+    const comparisonIds = new Set(records.flatMap(c => c.observations).filter(o => o.kind === 'comparison' &&
+      list(o.record?.evidence).some(ref => (ref.file || ref.url) === file)).map(o => o.record.id));
+    const measured = unique(configurations.filter(c => c.kind === 'comparison' && comparisonIds.has(c.recordId)).flatMap(c => list(c.platforms)));
+    if (!measured.length) return [];
+    if (measured.length === 2 && /跨栈|cross-stack/i.test(pair.label)) return measured;
+    if (/^\/diagnostic_evidence\/ascend_wy_solve\/paired_full\/original_vs_cpu\//.test(pair.source?.beforePointer) ||
+        /^\/operator_verdicts\/H11_rms_scale_only\//.test(pair.source?.beforePointer)) {
+      const ascend = measured.filter(p => p.startsWith('Ascend '));
+      return ascend.length === 1 ? ascend : [];
+    }
+    return [];
+  }
+  function reportGroups(rows, item, index, tx) {
+    const groups = new Map();
+    for (const p of rows.filter(finitePair)) {
+      const file = p.source?.file;
+      const candidate = index.records.get('candidate:' + p.candidateId), check = index.records.get('verification:' + p.verificationId);
+      const decision = candidateStatus(candidate?.details?.decision, check?.details?.outcome);
+      const platforms = reportPlatforms(p, item.records, file);
+      const key = JSON.stringify([p.candidateId, p.verificationId, p.stage, p.scope, platforms, file, p.source?.sha256, p.source?.pointer]);
+      if (!groups.has(key)) groups.set(key, {title: stageTitle(p.stage, decision, tx), scope: p.scope,
+        platforms, href: evidenceHref(file) || caseHref(item.id), decision, pairs: []});
+      // loadCaseEvidence has already deduplicated observations by pinned source pointers.
+      // Keep the pointers and candidate/verification IDs for downstream inspection.
+      groups.get(key).pairs.push(p);
+    }
+    return [...groups.values()];
+  }
+
+  async function caseEvidence(caseRow, members, links, lang) {
+    // The verifier can read several files per case in parallel. Hand it one file's
+    // pointers at a time so even a large multi-candidate case respects the worker bound.
+    // Retain every owner and all references to that file for pin-conflict detection.
+    const files = unique(members.flatMap(sources).map(s => s.file).filter(f => evidenceHref(f) && f.endsWith('.json')));
+    const result = {rows: [], unavailable: false};
+    for (const file of files) {
+      const scoped = files.length === 1 ? members : members.map(e => !sources(e).some(s => s.file && s.file !== file) ? e :
+        {...e, details: {...e.details, sources: sources(e).filter(s => !s.file || s.file === file)}});
+      try {
+        const extra = await evidenceAPI.loadCaseEvidence(caseRow, scoped, links, {lang});
+        result.rows.push(...extra.rows);
+        if (extra.unavailable) result.unavailable = true;
+      } catch { result.unavailable = true; }
+    }
+    return result;
+  }
+
+  function caseItems(index, repairRegister, lang) {
+    const catalog = new Map();
+    for (const row of registerAPI.buildRows(index, repairRegister, null, lang)) {
+      if (row.kind !== 'case' || row.record.category === 'workflow-benchmark') continue;
+      if (!catalog.has(row.id)) catalog.set(row.id, {id: row.id, title: row.title, model: row.model, date: row.date, records: [], platforms: [], repairs: new Map()});
+      const item = catalog.get(row.id);
+      item.records.push(row.record);
+      item.platforms = unique([...item.platforms, ...row.platforms]);
+      for (const repair of row.repairs) item.repairs.set(repair.id, repair);
+    }
+    return [...catalog.values()];
+  }
+  async function collectIndex(index, repairRegister, lang) {
+    const items = caseItems(index, repairRegister, lang), outgoing = new Map();
+    for (const edge of index.relations.links) {
+      const from = keyOf(edge.from);
+      if (!outgoing.has(from)) outgoing.set(from, []);
+      outgoing.get(from).push(edge);
+    }
+    let cursor = 0, unavailable = 0;
+    const cases = [], tx = (zh, en) => lang === 'en' ? en : zh;
+    async function inspect(item) {
+      const rows = item.records.map(c => c.row), first = rows[0];
+      const caseRow = rows.length === 1 ? first : {...first, evidence: rows.flatMap(r => list(r.evidence)),
+        details: {...first.details, sources: rows.flatMap(sources)}};
+      const memberKeys = unique(item.records.flatMap(c => c.entries.map(keyOf)));
+      const members = memberKeys.map(k => index.records.get(k)).filter(Boolean);
+      const repairs = [...item.repairs.values()];
+      const groups = repairs.flatMap(r => repairGroups(r, index.records.get('repair:' + r.id), caseRow, members, outgoing, lang, tx));
+      if (members.some(e => e.kind === 'candidate' || e.kind === 'verification')) {
+        const links = [keyOf(caseRow), ...memberKeys].flatMap(k => outgoing.get(k) || []);
+        const evidence = await caseEvidence(caseRow, members, links, lang);
+        if (evidence.unavailable) unavailable++;
+        groups.push(...reportGroups(evidence.rows, item, index, tx));
+      }
+      if (groups.length) cases.push({id: item.id, title: item.title, model: item.model, platforms: item.platforms, date: item.date,
+        inMean: repairs.some(r => r.inMean), groups});
+    }
+    async function worker() { while (cursor < items.length) await inspect(items[cursor++]); }
+    await Promise.all(Array.from({length: Math.min(4, items.length)}, worker));
+    // Keep completion timing out of presentation order. For equal dates, a studied candidate
+    // with a scoped reading precedes cases containing exclusively unselected candidates.
+    const onlyUnselected = c => c.groups.every(g => g.decision === 'not-selected');
+    cases.sort((a, b) => b.date.localeCompare(a.date) || onlyUnselected(a) - onlyUnselected(b) || a.id.localeCompare(b.id));
+    return {total: items.length, cases, unavailable};
+  }
+
+  function collect(index, repairRegister, {lang = 'zh'} = {}) {
+    if (!cache.has(index)) cache.set(index, new WeakMap());
+    const byRegister = cache.get(index);
+    if (!byRegister.has(repairRegister)) byRegister.set(repairRegister, new Map());
+    const byLang = byRegister.get(repairRegister);
+    if (!byLang.has(lang)) {
+      const pending = collectIndex(index, repairRegister, lang).then(result => {
+        if (result.unavailable) byLang.delete(lang);
+        return result;
+      }).catch(error => { byLang.delete(lang); throw error; });
+      byLang.set(lang, pending);
+    }
+    return byLang.get(lang);
+  }
+  const api = {collect};
+  root.NumericBridgeEffectsData = api;
+  if (cjs) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

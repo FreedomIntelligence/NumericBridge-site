@@ -6,6 +6,16 @@
   const localPath = path => typeof path === 'string' && /^evidence\/(?:[\w.-]+\/)*[\w.-]+\.(?:json|md|patch)$/i.test(path) && !path.split('/').some(p => p === '.' || p === '..');
   const textFor = (zh, en, lang) => lang === 'en' ? en : zh;
 
+  let verifiedCatalog;
+  async function loadRepairCatalog() {
+    const index = await global.NumericBridgeCases.loadIndex();
+    if (verifiedCatalog?.index !== index) {
+      const repairs = [...index.records].filter(([key]) => key.startsWith('repair:')).map(([,r]) => r);
+      verifiedCatalog = {index, register: global.buildRepairRegister(repairs, index.relations)};
+    }
+    return verifiedCatalog;
+  }
+
   function buildRows(index, register, roster, lang = 'zh') {
     const approved = new Set(roster?.cases || []);
     const byRepair = new Map(register.map(r => [r.id, r]));
@@ -188,13 +198,11 @@
     async function load() {
       root.replaceChildren(status);
       try {
-        const data = await Promise.all([global.NumericBridgeCases.loadIndex(), global.NumericBridgeCatalog.load('./data/published-cases.json').catch(() => null)]);
-        index = data[0]; roster = data[1]?.document;
+        const [catalog, projection] = await Promise.all([loadRepairCatalog(), global.NumericBridgeCatalog.load('./data/published-cases.json').catch(() => null)]);
+        index = catalog.index; roster = projection?.document;
         const valid = roster?.schema_version === 1 && Array.isArray(roster.cases) && /^\d{4}-\d{2}-\d{2}T/.test(roster.checked_at);
         if (!valid) roster = null;
-        const rawRepairs = [...index.records].filter(([k])=>k.startsWith('repair:')).map(([,r])=>r);
-        const register = global.buildRepairRegister({repairs:rawRepairs}, index.relations);
-        rows = buildRows(index, register, roster, lang);
+        rows = buildRows(index, catalog.register, roster, lang);
         if (roster && rows.filter(r=>r.accepted).length !== new Set(roster.cases).size) roster = null;
         acceptedOnly = !!roster;
         acceptedBtn.disabled = !roster;
@@ -214,7 +222,7 @@
     load();
     return {setPlatforms(platforms) {chosen = [...platforms]; if (platformCheck.checked) {page=0; paint();}}};
   }
-  const api = {buildRows, mount};
+  const api = {buildRows, loadRepairCatalog, mount};
   global.NumericBridgeComparisonRegister = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

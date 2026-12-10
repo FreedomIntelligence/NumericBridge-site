@@ -6,7 +6,7 @@ evidence and search-index bytes are maintained separately in the
 [NumericBridge repository](https://github.com/FreedomIntelligence/NumericBridge).
 Do not copy the catalog or any private submissions into this repository.
 
-The hardware comparison page reads an optional, server-owned `GET /data/published-cases.json` roster. Schema version 1 includes `checked_at` (a timestamp), `generation` and `cases` (distinct published case IDs at the time of review). Populate it from published review decisions matched to the public index. The complete public catalog remains available when the roster cannot be read. Expanding a case resolves its paired measurements from the public evidence.
+The hardware comparison page reads an optional, server-owned `GET /data/published-cases.json` roster. Schema version 1 includes `checked_at` (a timestamp), `generation` and `cases` (distinct published case IDs at the time of review). Populate it from published review decisions matched to the public index. The complete public catalog remains available when the roster cannot be read. Expanding a case resolves its paired measurements from the public evidence. On the hardware comparison page, **Show optimization effect** also shows per-case before/after readings from the published repair records and verified reports, with their original units and measurement scope.
 
 The canonical project's site build assembles a pinned version of this frontend
 with its published catalog. Keep relative data and evidence URLs same-origin.

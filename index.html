@@ -44,6 +44,7 @@ document.documentElement.classList.add("js");
 <link rel="stylesheet" href="./site-header.css?v=1">
 <link rel="stylesheet" href="./cases.css?v=case-ascend-mark-v1">
 <link rel="stylesheet" href="./comparison-register.css?v=1">
+<link rel="stylesheet" href="./comparison-effects.css?v=1">
 <style>
 /* NumericBridge v2 — AccelMark's information architecture (results / compare /
    platform / suites) dressed in inference-rsi's reading view: warm paper, one
@@ -1178,6 +1179,7 @@ a.dp-side:hover{border-color:var(--ink)}
 .cmp-note{margin:12px 0 16px;color:var(--muted);font-size:12px;line-height:1.6}
 .cmp-results-head{margin-block:22px 10px}
 .cmp-results-head h2{font-size:17px;font-weight:600}
+.cmp-mean-title{margin:22px 0 8px;font-size:15px;font-weight:600}
 .cmp-switch{display:inline-flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;font-weight:500}
 .cmp-switch:disabled{color:var(--muted);cursor:default}
 .cmp-switch-track{position:relative;width:30px;height:17px;flex:none;border-radius:10px;background:var(--faint)}
@@ -1516,7 +1518,9 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 <script src="./search.js?v=catalog-recovery-v1"></script>
 <script src="./cases.js?v=published-cases-v1"></script>
 <script src="./comparison-case-evidence.js?v=1"></script>
-<script src="./comparison-register.js?v=1"></script>
+<script src="./comparison-register.js?v=shared-catalog-v2"></script>
+<script src="./comparison-effects-data.js?v=1"></script>
+<script src="./comparison-effects-view.js?v=1"></script>
 <script src="./repair-metrics.js"></script>
 <script>
 "use strict";
@@ -4189,7 +4193,7 @@ const CMP_REPAIRS = S.compare_repairs || {};
 const CMP_SUBJECTS = [...new Set([...SUBJ, ...Object.keys(CMP_REPAIRS)])];
 const CMP_PLATFORMS = [...new Set([...PLATS.map(p => p.name), ...Object.values(CMP_REPAIRS).flatMap(Object.keys)])];
 let cmpBuilt = false;
-let cmpRegister, cmpRegisterRequested = false;
+let cmpRegister, cmpEffects, cmpRegisterRequested = false;
 function cmpDefault(picks, subject) {
   const counts = new Map();
   for (const r of ROWS) {
@@ -4227,7 +4231,9 @@ RENDER.compare = function renderCompare(h) {
         <div class="cmp-filter"><h2 id="cSubjectLabel">${ico("target")}${tx("比较对象", "Target")}</h2><div class="pills" id="cSubj" role="group" aria-labelledby="cSubjectLabel">${CMP_SUBJECTS.map(s => `<button class="pill" type="button" data-s="${esc(s)}" aria-pressed="false">${esc(subjDisp(s))}</button>`).join("")}</div></div>
       </div>
       <section aria-labelledby="cResultsTitle"><header class="cmp-results-head"><h2 id="cResultsTitle">${tx("实测指标", "Measured metrics")}</h2>
-        <button class="cmp-switch" type="button" id="cOptimize" role="switch" aria-checked="false" aria-controls="cTbl"><span class="cmp-switch-track" aria-hidden="true"></span>${tx("显示优化效果", "Show optimization effect")}</button></header>
+        <button class="cmp-switch" type="button" id="cOptimize" role="switch" aria-checked="false" aria-controls="cCaseEffects cTbl"><span class="cmp-switch-track" aria-hidden="true"></span>${tx("显示优化效果", "Show optimization effect")}</button></header>
+        <div id="cCaseEffects" hidden></div>
+        <h3 class="cmp-mean-title" id="cMeanTitle" hidden>${tx("所选平台的指标均值", "Metric means for selected platforms")}</h3>
         <p class="cmp-empty" id="cEmpty" role="status" hidden></p>
         <div class="cmptbl" id="cTbl" role="region" aria-labelledby="cResultsTitle" tabindex="0"></div>
         <p class="cmp-note">${tx("修复前后取同一批复验的均值。测试配置可能不同，读数不作硬件排名。", "Before and after use the same set of paired tests. Test configurations may differ; these readings do not rank hardware.")}</p>
@@ -4238,6 +4244,13 @@ RENDER.compare = function renderCompare(h) {
       </section>
     </div>`;
     cmpRegister = window.NumericBridgeComparisonRegister.mount(byId("cRegisterBody"), {lang: LANG});
+    cmpEffects = window.NumericBridgeEffectsView.mount(byId("cCaseEffects"), {
+      lang: LANG,
+      load: async () => {
+        const {index, register} = await window.NumericBridgeComparisonRegister.loadRepairCatalog();
+        return window.NumericBridgeEffectsData.collect(index, register, {lang: LANG});
+      }
+    });
     byId("cRegisterLink").onclick = e => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
@@ -4282,9 +4295,9 @@ const cmpNoReading = () => `<td><span class="nod" title="${tx("无该指标", "N
 function paintCmpOptimization() {
   const cells = $$("#cTbl [data-before][data-after]");
   const toggle = byId("cOptimize");
-  toggle.disabled = !cells.length;
-  toggle.title = cells.length ? "" : tx("当前筛选没有成对复验", "No paired tests for this selection");
-  toggle.setAttribute("aria-checked", String(CS.optimized && !!cells.length));
+  toggle.setAttribute("aria-checked", String(CS.optimized));
+  cmpEffects.setVisible(CS.optimized, CS.picks);
+  byId("cMeanTitle").hidden = !CS.optimized;
   for (const cell of cells) {
     const { before, after, metric } = cell.dataset;
     const value = Number(CS.optimized ? after : before);
@@ -4300,8 +4313,8 @@ function paintCmpTable() {
   const bySub = CMP[CS.subject] || {};
   const paired = CMP_REPAIRS[CS.subject] || {};
   const metrics = Object.values(MCOL).filter(m => CS.picks.some(p => bySub[p]?.[m.key] || paired[p]?.[m.key]));
-  const message = CS.picks.length < 2 ? tx("请选择至少两个平台。", "Select at least two platforms.") :
-    !metrics.length ? tx("暂无实测指标。", "No measured metrics.") : "";
+  const message = CS.picks.length < 2 ? tx("选择至少两个平台可查看平台均值。", "Select at least two platforms to view their means.") :
+    !metrics.length ? tx("所选平台在这个比较对象下暂无指标均值。", "No metric means for the selected platforms and target.") : "";
   empty.hidden = !message;
   empty.textContent = message;
   box.hidden = !!message;

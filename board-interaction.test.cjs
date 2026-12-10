@@ -156,6 +156,26 @@ test('public board keyboard, history and failure recovery', { skip: !preview, ti
     } finally { await context.close(); }
   });
 
+  await t.test('optimization readings can open without a selected platform mean', async () => {
+    const { page, context, errors } = await open('/?lang=en#/compare?p=');
+    try {
+      const toggle = page.locator('#cOptimize'), effects = page.locator('#cCaseEffects');
+      await toggle.waitFor();
+      assert.equal(await page.locator('#cTbl [data-before]').count(), 0);
+      assert.equal(await effects.isVisible(), false);
+      await toggle.click();
+      await effects.locator('.ce-case[data-case-id]').first().waitFor();
+      assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+      assert.equal(new URLSearchParams(hash(page).split('?')[1]).get('optimized'), '1');
+      const row = effects.locator('.ce-case[data-case-id]').first();
+      assert.ok(await row.locator('.ce-before').first().isVisible());
+      assert.ok(await row.locator('.ce-after').first().isVisible());
+      await toggle.click();
+      assert.equal(await effects.isVisible(), false);
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+
   await t.test('success, rejection and overlapping clipboard attempts keep the original button label', async () => {
     const { page, context, errors } = await open('/?lang=en#/compare', { init: () => {
       window.writes = [];
