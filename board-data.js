@@ -178,61 +178,179 @@
   }
   var isNum = function (v) { return typeof v === "number" && isFinite(v); };
 
+  // Repair pairs have stricter units and statistic requirements than discovery
+  // rows. A known subject with a null key is still useful for browsing.
+  var REPAIR_STATS = [
+    ["max_abs", /最大绝对(?:误差|差异?)|\bmax(?:imum)? absolute (?:error|difference)\b/],
+    ["rmse", /\brmse\b|均方根(?:误差|差异)/],
+    ["l2", /\bl2 (?:error|difference)\b|l2\s*(?:范数)?误差/],
+    ["cosine", /余弦相似度|\bcosine similarity\b/],
+    ["nll_abs", /\bnll\s*(?:绝对差异?|absolute difference\b)/],
+    ["logprob_mae", /平均绝对(?:误差|差异)|mean absolute (?:error|difference)\b|\bmae\b/],
+    ["top1", /top-?1(?!\d)\s*(?:agreement fraction\b|一致率|一致比例)/],
+  ];
+  // A maximum of RMSEs, a percentile, or a relative/count metric has its
+  // own estimand even when the label also contains a familiar statistic.
+  var OTHER_STAT = /\b(?:max(?:imum)?|min(?:imum)?|mean|median|percentile|p\d+|relative|worst|rmse|mae|count|overflows?|ratio|rate|latency|switch|flag|norms?)\b|最大|最小|平均|分位|中位|相对误差|相对差|数量|溢出|延迟|开关|范数/;
+  var REPAIR_UNITS = {
+    "目标分数": ["nat/token", "nat"], "梯度": ["梯度值", "absolute"],
+    "参数/优化器更新": ["参数值", "absolute"], "词表分布": ["logit", "absolute"], "张量/激活": ["张量值"],
+  };
   function repairMeasure(m) {
-    var label = (m.label || "").toLowerCase(), unit = m.unit;
-    var key = /\brmse\b|均方根/.test(label) ? "rmse" : /最大绝对差异/.test(label) ? "max_abs" : metricKey(label)[0];
-    var subject;
-    if (unit === "nat/token" && /\bnll\b/.test(label) && /绝对差|absolute diff/.test(label)) {
-      subject = "目标分数"; key = "nll_abs";
-    } else if ((unit === "nat/token" || unit === "nat") && /logprob/.test(label)) {
-      subject = "目标分数";
-      if (/平均绝对|mean absolute|\bmae\b/.test(label)) key = "logprob_mae";
-    } else if ((unit === "logit" || unit === "absolute") && /\blogits?\b/.test(label)) {
-      subject = "词表分布";
-    } else if ((unit === "梯度值" || unit === "无量纲" || unit === "absolute") && /梯度|gradient/.test(label)) {
-      subject = "梯度";
-    } else if ((unit === "参数值" || unit === "absolute") && /更新|\bupdates?\b/.test(label)) {
-      subject = "参数/优化器更新";
-    } else if (unit === "张量值") {
-      subject = "张量/激活";
+    var label = String(m.label || "").toLowerCase(), unit = m.unit;
+    var score = /\bnll\b|logprob/.test(label);
+    var top1 = /top-?1(?!\d)/.test(label);
+    var subject = null;
+    if (score) subject = "目标分数";
+    else if (/梯度|\bgradients?\b/.test(label)) subject = "梯度";
+    else if (/更新|\bupdates?\b/.test(label)) subject = "参数/优化器更新";
+    else if (/\blogits?\b/.test(label) || top1) subject = "词表分布";
+    else if (unit === "张量值") subject = "张量/激活";
+    var match = REPAIR_STATS.find(function (stat) { return stat[1].test(label); });
+    var key = null;
+    if (match) {
+      var rest = label.replace(match[1], "");
+      if (!OTHER_STAT.test(rest) && !REPAIR_STATS.some(function (stat) { return stat[1].test(rest); })) key = match[0];
     }
-    // The generic matcher treats some target-logprob labels as MAE. Require
-    // an explicit statistic so a percentile or maximum cannot enter that mean.
-    if (key === "logprob_mae" && !/平均绝对|mean absolute|\bmae\b/.test(label)) return null;
-    return key && subject ? { subject: subject, key: key } : null;
+    var dimensionless = ["无量纲", "dimensionless", "1"].includes(unit);
+    var compatible;
+    if (key === "cosine") compatible = subject && (dimensionless || unit === "cosine");
+    else if (key === "top1") compatible = subject === "词表分布" && (dimensionless || unit === "fraction");
+    else if (key === "nll_abs") compatible = score && unit === "nat/token";
+    else if (key === "logprob_mae") compatible = /logprob/.test(label) && REPAIR_UNITS["目标分数"].includes(unit);
+    else compatible = subject && REPAIR_UNITS[subject].includes(unit);
+    var lo = key === "cosine" ? -1 : 0, hi = key === "cosine" || key === "top1" ? 1 : Infinity;
+    if (!compatible || m.before < lo || m.after < lo || m.before > hi || m.after > hi) key = null;
+    return { subject: subject, key: key };
   }
 
-  function compareRepairs(repairs, relations) {
-    var entities = new Map(((relations || {}).entities || []).map(function (e) { return [e.kind + ":" + e.id, e]; }));
-    var eligible = new Set();
-    ((relations || {}).links || []).forEach(function (link) {
-      if (link.relation !== "verifies") return;
-      var verification = entities.get(link.from.kind + ":" + link.from.id);
-      var candidate = entities.get(link.to.kind + ":" + link.to.id);
-      if (!verification || !candidate || ["not-selected", "selected-for-further-study"].includes(candidate.details.decision) ||
-          !["scoped-checks-passed", "partial"].includes(verification.details.outcome)) return;
-      (verification.details.sources || []).forEach(function (source) {
-        if (source.kind === "repair" && ["/validation/metrics", "/validation/acceptance"].includes(source.pointer)) eligible.add(source.id);
+  function canonicalPlatforms(text) {
+    return hardwarePlatforms(text).filter(function (name) {
+      return PLATFORMS.some(function (entry) { return entry[1] === name; });
+    });
+  }
+  function numericPairs(repair) {
+    var metrics = repair.validation?.metrics;
+    return Array.isArray(metrics) ? metrics.filter(function (m) { return m && isNum(m.before) && isNum(m.after); }) : [];
+  }
+  function repairHardware(repair) {
+    var hardware = String(repair.environment?.hardware || "");
+    var sides = hardware.split(/↔|⇔|<->|\s+(?:vs\.?|versus)\s+/i).map(canonicalPlatforms);
+    var platforms = new Set(sides.flat());
+    // A declared environment can describe only the first device in a rerun.
+    // Explicit SKUs in the validation scope and readings identify its peers.
+    [repair.validation?.scope].concat(numericPairs(repair).map(function (m) { return m.label; })).forEach(function (text) {
+      canonicalPlatforms(text).forEach(function (name) {
+        if (/^(?:Ascend 910|NVIDIA [HB]\d|RTX \d)/.test(name)) platforms.add(name);
       });
     });
-    var grouped = new Map();
-    (repairs.repairs || []).forEach(function (repair) {
-      if (repair.status !== "validated" || !eligible.has(repair.id)) return;
-      var platforms = hardwarePlatforms((repair.environment || {}).hardware);
-      if (platforms.length !== 1 || !PLATFORMS.some(function (entry) { return entry[1] === platforms[0]; })) return;
-      var measured = new Map();
-      ((repair.validation || {}).metrics || []).forEach(function (m) {
+    return { names: Array.from(platforms), single: platforms.size === 1 && sides.every(function (side) { return side.length === 1; }) };
+  }
+
+  function addToSet(map, id, value) {
+    if (!map.has(id)) map.set(id, new Set());
+    map.get(id).add(value);
+  }
+  function repairAttribution(records, relations) {
+    var entities = new Map((relations.entities || []).map(function (e) { return [e.kind + ":" + e.id, e]; }));
+    var cases = new Map(), documents = new Map(), addresses = new Map(), verifies = new Map();
+    (relations.links || []).forEach(function (link) {
+      var from = link.from, to = link.to;
+      if (!from || !to) return;
+      if (link.relation === "includes" && from.kind === "case" && to.kind === "repair") addToSet(cases, to.id, from.id);
+      if (link.relation === "documents" && from.kind === "issue" && to.kind === "repair") addToSet(documents, from.id, to.id);
+      if (link.relation === "addresses" && from.kind === "candidate" && to.kind === "issue") addToSet(addresses, from.id, to.id);
+      if (link.relation === "verifies" && from.kind === "verification" && to.kind === "candidate") addToSet(verifies, from.id, to.id);
+    });
+    var verified = new Map();
+    verifies.forEach(function (candidateIds, verificationId) {
+      var details = entities.get("verification:" + verificationId)?.details;
+      if (!details || !["scoped-checks-passed", "partial"].includes(details.outcome)) return;
+      var candidates = Array.from(candidateIds, function (id) { return entities.get("candidate:" + id); });
+      var accepted = candidates.filter(function (c) {
+        return c?.details && !["not-selected", "selected-for-further-study"].includes(c.details.decision);
+      });
+      var sources = details.sources || [];
+      var direct = sources.filter(function (s) { return s.kind === "repair"; });
+      if (direct.length) {
+        direct.forEach(function (s) {
+          if (!["/validation/metrics", "/validation/acceptance"].includes(s.pointer)) return;
+          // A mixed-candidate check needs a direct candidate-to-repair source
+          // to assign its reading. Historical scoped follow-ups can point
+          // directly to a different repair than the original patch.
+          var ownCandidate = accepted.some(function (c) {
+            return (c.details.sources || []).some(function (p) { return p.kind === "repair" && p.id === s.id && p.pointer === "/repair"; });
+          });
+          if (accepted.length === candidates.length || ownCandidate) addToSet(verified, s.id, verificationId);
+        });
+        return;
+      }
+      // File-backed publications tie a passed verification to a candidate's
+      // measured branch and to the repair documented by its issue. Several
+      // candidates, including rejected alternatives, can share one artifact.
+      if (details.outcome !== "scoped-checks-passed") return;
+      accepted.forEach(function (candidate) {
+        var files = new Set(sources.filter(function (s) {
+          return s.file && /^\/.+/.test(s.pointer || "") && !/\/acceptance(?:\/|$)/.test(s.pointer) && (candidate.details.sources || []).some(function (p) {
+            return p.file === s.file && p.pointer === s.pointer && p.sha256 === s.sha256;
+          });
+        }).map(function (s) { return s.file; }));
+        if (!files.size) return;
+        var ownRepairs = (candidate.details.sources || []).filter(function (s) { return s.kind === "repair" && s.pointer === "/repair"; });
+        var matches = new Set();
+        (addresses.get(candidate.id) || []).forEach(function (issueId) {
+          if (!entities.has("issue:" + issueId)) return;
+          (documents.get(issueId) || []).forEach(function (id) {
+            var repair = records.get(id);
+            if (!repair || (ownRepairs.length && !ownRepairs.some(function (s) { return s.id === id; }))) return;
+            if ((repair.evidence || []).some(function (ref) { return files.has(ref.url); })) matches.add(id);
+          });
+        });
+        // The same EOS patch has a separate repair and rerun for each GPU/NPU.
+        var devices = canonicalPlatforms(details.title);
+        var scoped = Array.from(matches).filter(function (id) {
+          return !devices.length || devices.some(function (device) { return repairHardware(records.get(id)).names.includes(device); });
+        });
+        if (scoped.length === 1) addToSet(verified, scoped[0], verificationId);
+      });
+    });
+    return { cases: cases, verified: verified };
+  }
+
+  // One row per published repair, including investigations and records with
+  // no finite pairs. A non-null pair.key marks a reading used in the mean.
+  function buildRepairRegister(repairs, relations) {
+    var records = new Map();
+    (Array.isArray(repairs) ? repairs : repairs?.repairs || []).forEach(function (r) {
+      if (r?.id && !records.has(r.id)) records.set(r.id, r);
+    });
+    var links = repairAttribution(records, relations || {});
+    return Array.from(records.values(), function (r) {
+      var hardware = repairHardware(r), validation = r.validation || {};
+      var ids = Array.from(links.verified.get(r.id) || []);
+      var eligible = r.status === "validated" && ids.length && hardware.single;
+      var pairs = numericPairs(r).map(function (m) {
         var measure = repairMeasure(m);
-        if (!measure || !isNum(m.before) || !isNum(m.after)) return;
-        var higher = METRICS.some(function (col) { return col[0] === measure.key && col[3] === "higher"; });
-        if (m.before > (higher ? 1 : Infinity) || m.after > (higher ? 1 : Infinity) ||
-            m.before < (higher ? -1 : 0) || m.after < (higher ? -1 : 0)) return;
-        var id = JSON.stringify([measure.subject, platforms[0], measure.key]);
+        return { id: m.id || "", label: m.label || "", unit: m.unit || "", before: m.before, after: m.after,
+          subject: measure.subject, key: eligible ? measure.key : null };
+      });
+      return { id: r.id, title: r.title || r.id, date: r.date || "", status: r.status || "", scope: validation.scope || "",
+        platforms: hardware.names, caseIds: Array.from(links.cases.get(r.id) || []), verificationIds: ids,
+        inMean: pairs.some(function (m) { return m.key !== null; }), pairs: pairs };
+    });
+  }
+
+  function compareRepairs(register) {
+    var grouped = new Map();
+    register.forEach(function (repair) {
+      var measured = new Map();
+      repair.pairs.forEach(function (m) {
+        if (!m.key) return;
+        var id = JSON.stringify([m.subject, repair.platforms[0], m.key]);
         if (!measured.has(id)) measured.set(id, []);
         measured.get(id).push(m);
       });
-      // Give each repair record one vote; several readings in a record do not
-      // give that workload more weight in the platform average.
+      // One vote per repair in a cell, including records with multiple readings.
       measured.forEach(function (values, id) {
         if (!grouped.has(id)) grouped.set(id, []);
         grouped.get(id).push({
@@ -478,9 +596,10 @@
       confirmed_defects: entities.filter(function (e) { return e.kind === "issue" && e.details?.classification === "confirmed-defect"; }).length,
     } : null;
     var upstreamBoard = deriveUpstream(upstream);
+    var repairRegister = buildRepairRegister(repairs, relations);
     var summary = {
       updated_at: data.updated_at || "",
-      compare: compare, compare_repairs: compareRepairs(repairs, relations),
+      compare: compare, compare_repairs: compareRepairs(repairRegister),
       evaluations: evaluations.length, comparisons: rows.length,
       metrics_total: metricsTotal,
       tasks: facet("task"), subjects: facet("subject"), axes: facet("axis"),
@@ -497,7 +616,7 @@
       community: community,
       upstream: upstreamBoard.counts,
     };
-    return { summary: summary, rows: rows, repairs: repairs, upstream: upstreamBoard };
+    return { summary: summary, rows: rows, repairs: repairs, repairRegister: repairRegister, upstream: upstreamBoard };
   }
 
   // The board and case library use the same catalog bytes within a page load.
@@ -613,7 +732,9 @@
   global.NumericBridgePublicPRStatus = publicPRStatus;
   global.deriveBoard = deriveBoard;
   global.buildBoard = buildBoard;
+  global.buildRepairRegister = buildRepairRegister;
   global.NumericBridgeHardware = { hardwarePlatforms: hardwarePlatforms };
   if (typeof module !== "undefined" && module.exports)
-    module.exports = { deriveBoard: deriveBoard, buildBoard: buildBoard, hardwarePlatforms: hardwarePlatforms, publicPRStatus: publicPRStatus };
+    module.exports = { deriveBoard: deriveBoard, buildBoard: buildBoard, buildRepairRegister: buildRepairRegister,
+      hardwarePlatforms: hardwarePlatforms, publicPRStatus: publicPRStatus };
 })(typeof window !== "undefined" ? window : globalThis);

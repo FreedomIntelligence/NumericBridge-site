@@ -1279,6 +1279,6 @@
     };
   }
 
-  global.NumericBridgeCases={buildIndex,filterCases,configurationDifferences,configurationMatches,assessCoverage,recommendConfiguration,modelIdentity,seriesRecommendations,configurationIssues,issueResolution,issueSolutions,loadCoverage,mount,mountReport,mountAcknowledgments};
+  global.NumericBridgeCases={buildIndex,loadIndex,filterCases,configurationDifferences,configurationMatches,assessCoverage,recommendConfiguration,modelIdentity,seriesRecommendations,configurationIssues,issueResolution,issueSolutions,loadCoverage,mount,mountReport,mountAcknowledgments};
   if(typeof module!=='undefined'&&module.exports)module.exports=global.NumericBridgeCases;
 })(typeof window!=='undefined'?window:globalThis);

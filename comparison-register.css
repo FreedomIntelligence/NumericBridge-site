@@ -1,0 +1,33 @@
+.cr-section { margin-top: 32px; padding-top: 22px; border-top: 1px solid var(--hair); }
+#cRegisterTitle { font-size: 20px; scroll-margin-top: 90px; }
+.cr-controls, .cr-pager { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cr-controls { margin: 12px 0 8px; }
+.cr-controls button[aria-pressed="true"] { color: var(--ink); background: var(--wash); border-color: var(--ink); }
+.cr-controls input[type="search"] { margin-left: auto; min-width: 0; max-width: 100%; padding: 7px 10px; color: var(--ink); background: var(--paper); border: 1px solid var(--hair); border-radius: 5px; font: inherit; font-size: 14px; }
+.cr-check { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; }
+.cr-note, .cr-scope, .cr-platforms { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.cr-note { margin: 8px 0; }
+.cr-item { border-bottom: 1px solid var(--hair); }
+.cr-item summary { padding: 12px 2px; cursor: pointer; overflow-wrap: anywhere; }
+.cr-item summary strong { font-size: 15px; }
+.cr-platforms { display: block; margin: 2px 0 0 17px; }
+.cr-detail { padding: 0 0 15px 17px; min-width: 0; overflow-wrap: anywhere; }
+.cr-detail h3 { margin: 14px 0 3px; font-size: 15px; }
+.cr-detail p { margin: 5px 0; }
+.cr-detail a { display: inline-block; margin: 4px 14px 2px 0; font-size: 13px; overflow-wrap: anywhere; }
+.cr-sources { padding-top: 5px; }
+.cr-measures { overflow: auto; margin: 7px 0; }
+.cr-measures table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+.cr-measures :is(th,td) { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--hair); }
+.cr-measures th:first-child { text-align: left; width: 53%; }
+.cr-measures thead { background: var(--wash); }
+.cr-measures tbody th { font-weight: 450; }
+.cr-measures td { white-space: nowrap; }
+.cr-basis { display: block; font-size: 11px; color: var(--muted); }
+.cr-pager { margin-top: 12px; font-size: 13px; }
+@media(max-width: 650px) {
+  .cr-controls input[type="search"] { flex: 1 1 160px; margin-left: 0; }
+  .cr-detail { padding-left: 0; }
+  .cr-measures :is(th,td) { padding: 6px 3px; }
+  .cr-measures th:first-child { width: auto; }
+}

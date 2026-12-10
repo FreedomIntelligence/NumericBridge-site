@@ -43,6 +43,7 @@ document.documentElement.classList.add("js");
 </script>
 <link rel="stylesheet" href="./site-header.css?v=1">
 <link rel="stylesheet" href="./cases.css?v=case-ascend-mark-v1">
+<link rel="stylesheet" href="./comparison-register.css?v=1">
 <style>
 /* NumericBridge v2 — AccelMark's information architecture (results / compare /
    platform / suites) dressed in inference-rsi's reading view: warm paper, one
@@ -1511,9 +1512,11 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 </aside>
 <div class="tip" id="tip" role="tooltip"></div>
 
-<script src="./board-data.js?v=catalog-recovery-v1"></script>
+<script src="./board-data.js?v=published-pairs-v1"></script>
 <script src="./search.js?v=catalog-recovery-v1"></script>
-<script src="./cases.js?v=case-moore-mark-v1"></script>
+<script src="./cases.js?v=published-cases-v1"></script>
+<script src="./comparison-case-evidence.js?v=1"></script>
+<script src="./comparison-register.js?v=1"></script>
 <script src="./repair-metrics.js"></script>
 <script>
 "use strict";
@@ -4186,6 +4189,7 @@ const CMP_REPAIRS = S.compare_repairs || {};
 const CMP_SUBJECTS = [...new Set([...SUBJ, ...Object.keys(CMP_REPAIRS)])];
 const CMP_PLATFORMS = [...new Set([...PLATS.map(p => p.name), ...Object.values(CMP_REPAIRS).flatMap(Object.keys)])];
 let cmpBuilt = false;
+let cmpRegister, cmpRegisterRequested = false;
 function cmpDefault(picks, subject) {
   const counts = new Map();
   for (const r of ROWS) {
@@ -4203,6 +4207,7 @@ function cmpDefault(picks, subject) {
 }
 RENDER.compare = function renderCompare(h) {
   const p = h.q.get("p"), requested = h.q.get("s");
+  cmpRegisterRequested = h.q.get("section") === "records";
   CS.optimized = h.q.get("optimized") === "1" || (!h.q.has("optimized") && h.q.get("view") === "verification");
   const s = CMP_SUBJECTS.includes(requested) ? requested : null;
   const picks = p === null ? null : [...new Set(p.split("|").filter(x => CMP_PLATFORMS.includes(x)))];
@@ -4213,6 +4218,7 @@ RENDER.compare = function renderCompare(h) {
     cmpBuilt = true;
     byId("v-compare").innerHTML = `<div class="wrap cmp-page">
       <header class="cmp-head"><h1 class="work-title"><span class="work-title-mark">${ico("chart")}</span><span>${tx("硬件平台比较", "Hardware Comparison")}</span></h1><div class="cmp-actions">
+        <a class="btn sm" id="cRegisterLink" href="#/compare?section=records">${tx("已采纳案例", "Accepted cases")}</a>
         <button class="btn sm ghost" type="button" id="cClr">${ico("cycle")}${tx("清空", "Clear")}</button>
         <button class="btn sm" type="button" id="cShare">${ico("copy")}${tx("复制链接", "Copy link")}</button>
       </div></header>
@@ -4226,7 +4232,19 @@ RENDER.compare = function renderCompare(h) {
         <div class="cmptbl" id="cTbl" role="region" aria-labelledby="cResultsTitle" tabindex="0"></div>
         <p class="cmp-note">${tx("修复前后取同一批复验的均值。测试配置可能不同，读数不作硬件排名。", "Before and after use the same set of paired tests. Test configurations may differ; these readings do not rank hardware.")}</p>
       </section>
+      <section class="cr-section" id="cRegister" aria-labelledby="cRegisterTitle">
+        <h2 id="cRegisterTitle" tabindex="-1">${tx("案例登记", "Case register")}</h2>
+        <div id="cRegisterBody"></div>
+      </section>
     </div>`;
+    cmpRegister = window.NumericBridgeComparisonRegister.mount(byId("cRegisterBody"), {lang: LANG});
+    byId("cRegisterLink").onclick = e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      cmpRegisterRequested = true;
+      writeCmpQuery();
+      byId("cRegisterTitle").focus();
+    };
     byId("cOptimize").onclick = () => { CS.optimized = !CS.optimized; paintCmpOptimization(); writeCmpQuery(); };
     $$("#cCloud [data-p]").forEach(b => b.onclick = () => {
       const i = CS.picks.indexOf(b.dataset.p);
@@ -4238,6 +4256,9 @@ RENDER.compare = function renderCompare(h) {
     byId("cShare").onclick = e => copyText(location.href, e.currentTarget);
   }
   paintCompare();
+  if (cmpRegisterRequested) requestAnimationFrame(() => {
+    if (!byId("v-compare").hidden) byId("cRegisterTitle").scrollIntoView({block:"start"});
+  });
 };
 function paintCompare() {
   $$("#cCloud [data-p]").forEach(b => b.setAttribute("aria-pressed", String(CS.picks.includes(b.dataset.p))));
@@ -4245,12 +4266,14 @@ function paintCompare() {
   byId("cClr").disabled = !CS.picks.length;
   paintCmpTable();
   paintCmpOptimization();
+  cmpRegister.setPlatforms(CS.picks);
   writeCmpQuery();
 }
 function writeCmpQuery() {
   const query = new URLSearchParams({ p: CS.picks.join("|") });
   if (CS.subject) query.set("s", CS.subject);
   if (CS.optimized) query.set("optimized", "1");
+  if (cmpRegisterRequested) query.set("section", "records");
   history.replaceState(history.state, "", `#/compare?${query}`);
 }
 const cmpBarWidth = d => `${Math.max(1.5, logPos(d)).toFixed(1)}%`;
