@@ -144,6 +144,41 @@ test('unsafe returned source paths resolve to the encoded internal case link', a
   assert.ok(result.cases[0].groups.every(g => g.href === '#/cases/case%2Fid%3Fdetails'));
 });
 
+test('includes paired baseline-to-after metrics for non-stock patched and operator_policy evaluations', async () => {
+  const c = publicCase('policy-case');
+  const stockCase = publicCase('stock-case');
+  const evalNonStock = {
+    id: 'eval-policy', title: 'Operator policy eval', date: '2026-12-11', task: 'inference',
+    execution_mode: 'operator_policy', summary: 'Paired BF16 scoring',
+    baseline: {verdict: 'fail', summary: 'Stock failed MAE', metrics: [{id: 'mae', value: 0.25, unit: 'nat'}, {id: 'only-base', value: 1, unit: 'nat'}]},
+    sides: [{id: 'a', hardware: 'Ascend 910C', libraries: [{name: 'SGLang', version: '0.5'}]},
+            {id: 'b', hardware: 'NVIDIA H200', libraries: [{name: 'SGLang', version: '0.5'}]}],
+    comparisons: [{id: 'eval-policy', metrics: [{id: 'mae', label: 'MAE', value: 0.01, unit: 'nat'}, {id: 'mismatch-unit', value: 0.5, unit: 'pct'}]}],
+    acceptance: {verdict: 'pass'},
+  };
+  const evalStock = {
+    id: 'eval-stock', title: 'Stock eval', date: '2026-12-11', task: 'inference',
+    execution_mode: 'stock', summary: 'Stock run',
+    sides: evalNonStock.sides, comparisons: evalNonStock.comparisons, acceptance: {verdict: 'pass'},
+  };
+  const graph = {
+    entities: [c, stockCase],
+    links: [
+      {relation: 'includes', from: {kind: 'case', id: c.id}, to: {kind: 'comparison', id: evalNonStock.id}},
+      {relation: 'includes', from: {kind: 'case', id: stockCase.id}, to: {kind: 'comparison', id: evalStock.id}},
+    ],
+  };
+  const idx = buildIndex(graph, {evaluations: [evalNonStock, evalStock]}, {repairs: []});
+  const reg = buildRepairRegister([], graph);
+  const h = harness(() => null);
+  const result = structuredClone(await h.collect(idx, reg, {lang: 'en'}));
+  assert.deepEqual([result.total, result.cases.length, result.unavailable], [2, 1, 0]);
+  assert.equal(result.cases[0].id, 'policy-case');
+  assert.equal(result.cases[0].groups.length, 1);
+  assert.equal(result.cases[0].groups[0].title, 'Operator policy vs. stock baseline');
+  assert.deepEqual(result.cases[0].groups[0].pairs, [{id: 'mae', label: 'MAE', before: 0.25, after: 0.01, unit: 'nat'}]);
+});
+
 // Set NUMERICBRIDGE_CATALOG_SITE to the frozen November 26 publication for this golden audit.
 const site = process.env.NUMERICBRIDGE_CATALOG_SITE;
 test('published catalog: 19 of 145 cases, 10 in means, exact examples for all nine additional cases', {skip: !site}, async () => {

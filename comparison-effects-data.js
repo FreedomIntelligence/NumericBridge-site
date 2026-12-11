@@ -147,6 +147,46 @@
     return result;
   }
 
+  function baselineGroups(item, lang, tx) {
+    const groups = [];
+    const seen = new Set();
+    for (const c of item.records) {
+      for (const obs of list(c.observations)) {
+        if (obs.kind !== 'comparison') continue;
+        const ev = obs.record;
+        if (!ev || seen.has(ev.id)) continue;
+        if (ev.execution_mode !== 'patched' && ev.execution_mode !== 'operator_policy') continue;
+        const base = ev.baseline;
+        if (!base || (base.verdict !== 'fail' && base.verdict !== 'noise_limited')) continue;
+        const beforeById = new Map();
+        for (const m of list(base.metrics)) {
+          if (typeof m?.id === 'string' && m.id.trim() && Number.isFinite(m.value) && typeof m.unit === 'string' && m.unit.trim()) {
+            beforeById.set(m.id, m);
+          }
+        }
+        if (!beforeById.size) continue;
+        const afterMetrics = list(ev.comparisons).flatMap(comp => list(comp?.metrics));
+        const pairs = [];
+        const matched = new Set();
+        for (const m of afterMetrics) {
+          if (typeof m?.id !== 'string' || matched.has(m.id) || !Number.isFinite(m.value)) continue;
+          const b = beforeById.get(m.id);
+          if (!b || b.unit !== m.unit) continue;
+          matched.add(m.id);
+          pairs.push({id: m.id, label: local(m.label, lang) || m.id, before: b.value, after: m.value, unit: m.unit});
+        }
+        if (!pairs.length) continue;
+        seen.add(ev.id);
+        const modeLabel = ev.execution_mode === 'patched' ? tx('补丁前后对比', 'Patched vs. stock baseline') : tx('算子策略前后对比', 'Operator policy vs. stock baseline');
+        const scope = unique([local(ev.summary, lang), local(base.summary, lang)]).join(' · ');
+        const platforms = unique(list(c.configurations).filter(cfg => cfg.kind === 'comparison' && cfg.recordId === ev.id).flatMap(cfg => list(cfg.platforms)));
+        groups.push({title: modeLabel, scope, platforms: platforms.length ? platforms : item.platforms,
+          href: caseHref(item.id), decision: '', pairs});
+      }
+    }
+    return groups;
+  }
+
   function caseItems(index, repairRegister, lang) {
     const catalog = new Map();
     for (const row of registerAPI.buildRows(index, repairRegister, null, lang)) {
@@ -182,6 +222,7 @@
         if (evidence.unavailable) unavailable++;
         groups.push(...reportGroups(evidence.rows, item, index, tx));
       }
+      groups.push(...baselineGroups(item, lang, tx));
       if (groups.length) cases.push({id: item.id, title: item.title, model: item.model, platforms: item.platforms, date: item.date,
         inMean: repairs.some(r => r.inMean), groups});
     }
