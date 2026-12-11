@@ -43,6 +43,21 @@
       names=names.filter(function (name) { return name!=="CPU"; });
     return names.length ? names : [String(text || "未记录").trim() || "未记录"];
   }
+  function displayHardware(text) {
+    var raw = String(text || "").trim();
+    if (!raw) return "";
+    var countMatch = raw.match(/^\s*(\d+)\s*(?:×|x(?=\s)|张|块|卡)\s*/i);
+    var names = hardwarePlatforms(raw);
+    if (!names.length) return raw;
+    if (names.length === 1 && names[0] !== raw) {
+      if (countMatch && Number(countMatch[1]) > 1 && names[0] !== "CPU") {
+        return countMatch[1] + " × " + names[0];
+      }
+      return names[0];
+    }
+    if (names.length > 1) return names.join(" / ");
+    return raw;
+  }
 
   // What quantity the comparison is about.
   var SUBJECTS = [
@@ -733,8 +748,8 @@
   global.deriveBoard = deriveBoard;
   global.buildBoard = buildBoard;
   global.buildRepairRegister = buildRepairRegister;
-  global.NumericBridgeHardware = { hardwarePlatforms: hardwarePlatforms };
+  global.NumericBridgeHardware = { hardwarePlatforms: hardwarePlatforms, displayHardware: displayHardware };
   if (typeof module !== "undefined" && module.exports)
     module.exports = { deriveBoard: deriveBoard, buildBoard: buildBoard, buildRepairRegister: buildRepairRegister,
-      hardwarePlatforms: hardwarePlatforms, publicPRStatus: publicPRStatus };
+      hardwarePlatforms: hardwarePlatforms, displayHardware: displayHardware, publicPRStatus: publicPRStatus };
 })(typeof window !== "undefined" ? window : globalThis);

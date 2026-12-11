@@ -1514,9 +1514,9 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 </aside>
 <div class="tip" id="tip" role="tooltip"></div>
 
-<script src="./board-data.js?v=published-pairs-v1"></script>
+<script src="./board-data.js?v=hardware-clean-v1"></script>
 <script src="./search.js?v=catalog-recovery-v1"></script>
-<script src="./cases.js?v=published-cases-v1"></script>
+<script src="./cases.js?v=hardware-clean-v1"></script>
 <script src="./comparison-case-evidence.js?v=1"></script>
 <script src="./comparison-register.js?v=shared-catalog-v2"></script>
 <script src="./comparison-effects-data.js?v=2"></script>
@@ -1588,7 +1588,10 @@ const MCOL_META = {
   cosine: ["余弦相似度", "Cosine similarity"], nll_abs: ["NLL 绝对差", "NLL abs diff"],
   logprob_mae: ["logprob MAE", "logprob MAE"], top1: ["Top-1 一致率", "Top-1 agreement"],
 };
-const platDisp = p => LANG === "en" ? (PLAT_EN[p] || p) : p;
+const platDisp = p => {
+  const clean = globalThis.NumericBridgeHardware?.displayHardware ? globalThis.NumericBridgeHardware.displayHardware(p) : p;
+  return LANG === "en" ? (PLAT_EN[clean] || clean) : clean;
+};
 const subjDisp = s => LANG === "en" ? (SUBJ_EN[s] || s) : s;
 const axisDisp = a => LANG === "en" ? (AXIS_EN[a] || a) : a;
 
@@ -4889,7 +4892,7 @@ function paintRepair(rp) {
     <div class="dw-sec"><h4>${tx("问题与方案", "Issue and approach")}</h4>${dl([["现象", esc(rp.problem?.summary || rp.problem?.observed)], ["触发", esc(rp.problem?.trigger)], ["位置", esc(rp.problem?.location), 1], ["成因", esc(typeof rp.cause === "string" ? rp.cause : rp.cause?.summary)], [candidate ? tx("候选方案", "Candidate approach") : tx("处理方案", "Approach"), esc(rp.repair?.summary)], ["上游", esc(rp.repair?.upstream_status)]])}</div>
     <div class="dw-sec"><h4>${tx("验证范围", "Verification scope")}</h4>${dl([["范围", esc(v.scope)], ["覆盖", cov ? esc(`${fmtInt(cov.observed)} / ${fmtInt(cov.expected)} ${cov.unit || ""}`) : "", 1], ["检查", (v.checks || []).length ? foldList(v.checks, "检查", 160) : ""], ["未覆盖", list(v.remaining)]])}${acc ? `<div class="kv" style="margin-top:12px">${acc}</div>` : ""}</div>
     ${(rp.stages || []).length ? `<div class="dw-sec"><h4>验证路径</h4><div class="stages">${rp.stages.map((s, i) => `<div class="stage"><span>${String(i + 1).padStart(2, "0")}</span><div><b>${esc(s.name)}</b><p>${esc(s.result)}</p></div></div>`).join("")}</div></div>` : ""}
-    <div class="dw-sec"><h4>环境</h4>${dl([["模型", esc([rp.model?.name, rp.model?.revision].filter(Boolean).join(" · ")), 1], ["硬件", esc(env.hardware), 1], ["库", (env.libraries || []).map(l => esc(`${l.name} ${l.version || ""}`.trim())).join("<br>"), 1]])}</div>
+    <div class="dw-sec"><h4>环境</h4>${dl([["模型", esc([rp.model?.name, rp.model?.revision].filter(Boolean).join(" · ")), 1], ["硬件", esc(globalThis.NumericBridgeHardware?.displayHardware ? globalThis.NumericBridgeHardware.displayHardware(env.hardware) : env.hardware), 1], ["库", (env.libraries || []).map(l => esc(`${l.name} ${l.version || ""}`.trim())).join("<br>"), 1]])}</div>
     ${(rp.notes || []).length ? `<div class="dw-sec"><h4>备注 <span>${rp.notes.length} 条</span></h4>${foldList(rp.notes, "备注")}</div>` : ""}
     ${ev ? `<div class="dw-sec"><h4>证据</h4><div class="evlist">${ev}</div></div>` : ""}`;
   const link = `#/repairs?id=${encodeURIComponent(rp.id)}`;

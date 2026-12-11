@@ -979,7 +979,8 @@
       const section=(title,body)=>body?`<section><h3>${esc(title)}</h3>${body}</section>`:'';
       const libraries=config.libraries.map(lib=>[lib.name,[lib.version,lib.commit].filter(Boolean).join(' · ')]).filter(([,value])=>value);
       const settings=runtimeSettings(config.settings);
-      const identity=[[tx('硬件','Hardware'),config.hardware],
+      const cleanHardware = (raw) => globalThis.NumericBridgeHardware?.displayHardware ? globalThis.NumericBridgeHardware.displayHardware(raw) : raw;
+      const identity=[[tx('硬件','Hardware'),cleanHardware(config.hardware)],
         [tx('参数量','Parameter count'),data.model_size&&data.model_size!=='unknown'?display('model_size',data.model_size):''],['Revision',data.model_revision]].filter(([,value])=>value);
       const body=evidenceDrawer.querySelector('[data-evidence-body]');
       body.innerHTML=`<p class="lc-evidence-model">${esc(data.model)}</p>${facts(identity)}
@@ -1019,10 +1020,11 @@
           const adaptation=[binding?description('candidate',binding.solution).title:'',binding?scope:'',typeof intervention==='string'?intervention:''].filter(Boolean);
           const previewId=evidenceRows.push({config,adaptation})-1;
           const label=tx('查看配置','View settings');
-          const hardwareLabel=config.hardware.replace(/^\s*\d+\s*(?:×\s*|x\s+|张\s*|块\s*|卡\s+)/i,'').trim()||config.hardware;
+          const rawHardware=globalThis.NumericBridgeHardware?.displayHardware?globalThis.NumericBridgeHardware.displayHardware(config.hardware):config.hardware;
+          const hardwareLabel=rawHardware.replace(/^\s*\d+\s*(?:×\s*|x\s+|张\s*|块\s*|卡\s+)/i,'').trim()||rawHardware;
           return `<li class="lc-scoped-config" data-checkpoint="${esc(checkpoint)}" data-framework-version="${esc(library.version||'')}">
             <div class="lc-scoped-top"><div class="lc-scoped-stack">
-              <span class="lc-scoped-hardware">${esc(hardwareLabel)}${size?' · '+esc(size):''}</span><span class="lc-scoped-version">${esc(version)}</span></div>
+              <span class="lc-scoped-hardware" title="${esc(config.hardware)}">${esc(hardwareLabel)}${size?' · '+esc(size):''}</span><span class="lc-scoped-version">${esc(version)}</span></div>
               <button type="button" class="lc-entry-action" data-evidence-preview="${previewId}" aria-haspopup="dialog" aria-label="${esc([label,config.hardware,version].filter(Boolean).join(' · '))}">${label} ${icon('arrow')}</button></div>
             ${dependencies.length?`<div class="lc-scoped-dependencies"><span>${tx('实测依赖','Tested dependencies')}</span><ul>${dependencies.map(dep=>`<li>${esc(dep)}</li>`).join('')}</ul></div>`:''}
             ${adaptation.length?`<p class="lc-scoped-adaptation"><b>${tx('适配','Adaptation')}</b> ${esc([...new Set(adaptation)].join(' · '))}</p>`:''}</li>`;
@@ -1210,7 +1212,8 @@
     }));
     const sideCard=side=>{
       const rows=runtimeSettings(side.settings);
-      return `<div class="lc-report-side">${side.label?`<h3>${esc(side.label)}</h3>`:''}${text(side.hardware)}${versions(side)}${rows.length?`<details><summary>${tx('运行参数','Runtime settings')}</summary>${table([tx('参数','Setting'),tx('值','Value')],rows)}</details>`:''}</div>`;
+      const hw=globalThis.NumericBridgeHardware?.displayHardware?globalThis.NumericBridgeHardware.displayHardware(side.hardware):side.hardware;
+      return `<div class="lc-report-side">${side.label?`<h3>${esc(side.label)}</h3>`:''}${hw?`<p title="${esc(side.hardware)}">${esc(hw)}</p>`:''}${versions(side)}${rows.length?`<details><summary>${tx('运行参数','Runtime settings')}</summary>${table([tx('参数','Setting'),tx('值','Value')],rows)}</details>`:''}</div>`;
     };
     const sourceFiles=rows=>[...new Set(rows.filter(path=>typeof path==='string'&&/^evidence\/(?:[\w.-]+\/)*[\w.-]+\.(?:md|json|csv)$/i.test(path)&&!path.split('/').some(p=>p==='..'||p==='.')))];
     const sourceLinks=files=>files.length?`<ul>${files.map((path,i)=>`<li><a class="link" href="./${esc(path)}">${path.endsWith('.md')?tx('完整报告','Full report'):tx('原始记录','Original record')}${files.length>1?' '+(i+1):''} ↗</a></li>`).join('')}</ul>`:'';

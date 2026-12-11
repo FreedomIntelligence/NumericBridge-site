@@ -35,9 +35,10 @@
   }
 
   function renderCard(record, helpers) {
+    const cleanHardware = (raw) => global.NumericBridgeHardware?.displayHardware ? global.NumericBridgeHardware.displayHardware(raw) : raw;
     const { node, list, text, paragraph, section, bulletList, publicURL, formatNumber, libraryLabel,
       modelLabel = (entry) => entry.model.name,
-      hardwareLabels = (entry) => [...new Set(entry.sides.map((side) => side.hardware))] } = helpers;
+      hardwareLabels = (entry) => [...new Set(entry.sides.map((side) => cleanHardware(side.hardware)))] } = helpers;
     const sideLabel = (id) => record.sides.find((side) => side.id === id).label;
     const unitLabel = (unit) => ({ '1': '无量纲', gradient: '梯度值', parameter: '参数值', arrays: '数组' }[unit] || unit);
     const card = node('details', 'repair-card repair-item evaluation-card evaluation-item');
@@ -178,7 +179,7 @@
       const configuration = node('details', 'evaluation-configuration-side');
       configuration.open = index === 0;
       configuration.append(node('summary', 'side-heading', side.label));
-      paragraph(configuration, '硬件', side.hardware);
+      paragraph(configuration, '硬件', cleanHardware(side.hardware));
       bulletList(configuration, side.libraries.map(libraryLabel));
       configuration.append(global.PrecisionEvaluationSettings.renderSettings(side.settings, { node }));
       environments.append(configuration);
