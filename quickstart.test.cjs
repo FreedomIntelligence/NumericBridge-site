@@ -102,11 +102,13 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   assert.ok(onePlatform.includes('Shared framework: vLLM'));
   assert.doesNotMatch(onePlatform, /Compute platform B · /);
   assert.ok(await copy.isEnabled());
-  const guideUrl = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/7970aef5534029dd7968f8ef4e5547de06744c05/skills/numericbridge/SKILL.md';
+  const guideUrl = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/2764e7dd2456fe4144e9d4e288f12f05fb6abbb5/skills/numericbridge/SKILL.md';
   assert.ok(onePlatform.includes(guideUrl));
   assert.match(onePlatform, /compare the numerical results/);
   assert.doesNotMatch(onePlatform, /starting with the numericbridge skill/i);
   assert.match(onePlatform, /approved evidence to its authorized destination/);
+  assert.match(onePlatform, /patch_candidate PR draft/);
+  assert.match(onePlatform, /never FreedomIntelligence\/NumericBridge/);
   const guide = page.locator('section.guide');
   assert.match(await guide.innerText(), /new conversation.*paste and send/s);
   await other.check();
@@ -150,6 +152,8 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   assert.match(await guide.innerText(), /新建会话.*粘贴并发送/s);
   assert.ok(translated.includes(guideUrl));
   assert.match(translated, /只把获准的内容发送到指定目的地/);
+  assert.match(translated, /patch_candidate/);
+  assert.match(translated, /不直接向上游仓库开 PR/);
   assert.doesNotMatch(translated, /从 numericbridge Skill 开始/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: undefined}); });

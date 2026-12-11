@@ -15,7 +15,7 @@
   let revision = 0;
   const text = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
 
-  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/7970aef5534029dd7968f8ef4e5547de06744c05/skills/numericbridge/SKILL.md';
+  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/2764e7dd2456fe4144e9d4e288f12f05fb6abbb5/skills/numericbridge/SKILL.md';
 
   function fieldName(field) {
     if (field.type === 'radio') return field.closest('fieldset').querySelector('legend').textContent;
@@ -38,8 +38,10 @@
         'Continue in the background when authorized for this task. Transfer only the approved evidence to its authorized destination.'),
       text('需要背景资料时，可查阅工作目录中的相关材料或参考 NumericBridge 公开案例。',
         'For background, consult relevant workspace files or the public NumericBridge cases.') + ' https://numericbridge.com/#/cases',
-      text('在原始工作负载上按固定的验收标准复验。',
-        'Verify the original workload against the fixed acceptance criterion.'),
+      text('在原始工作负载上按固定的验收标准复验。若验收未通过，在授权范围内继续诊断、修复并复验；非原版执行（patched 或 operator_policy）须保留原版基线数据。',
+        'Verify the original workload against the fixed acceptance criterion. If acceptance fails, continue within your grant to diagnose, repair, and re-verify; keep stock baseline measurements whenever reporting patched or operator_policy results.'),
+      text('确认属于上游库缺陷时，按 NumericBridge 统一 PR 格式记录贡献决策（contribution-decisions.json）并附带社区 PR 稿（patch_candidate，仅指向官方上游主仓与真实维护分支，不指向 NumericBridge 自有仓或个人 fork）；提交社区审核时仅送 NumericBridge 收件箱，不直接向上游仓库开 PR。',
+        'For confirmed upstream library defects, record contribution-decisions.json and attach a patch_candidate PR draft following the unified NumericBridge PR format (targeting only the official upstream repository and a real maintained branch, never FreedomIntelligence/NumericBridge or a personal fork); when submitting for community review, send only to NumericBridge intake and never open upstream PRs directly.'),
       text('在本地交付结果、复现配置和证据路径。如果中途暂停，保存检查点，说明阻塞原因和下一步。',
         'Deliver the results, reproducible configuration and evidence paths locally. If paused, save a checkpoint with the blocker and next action.'),
       '', text('按需查阅 NumericBridge 的详细工作流说明。', 'Consult the NumericBridge workflow guide if you need more detail.'), workflowGuide);
