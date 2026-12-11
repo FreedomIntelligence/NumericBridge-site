@@ -20,7 +20,7 @@
   let revision = 0;
   const text = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
 
-  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/3b0e9f0bd4584f96f7e967380cc3b7392b791853/skills/numericbridge/SKILL.md';
+  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/99d946927104a2bb74d08ebcb66dbd89787373df/skills/numericbridge/SKILL.md';
 
   function fieldName(field) {
     if (field.type === 'radio') return field.closest('fieldset').querySelector('legend').textContent;

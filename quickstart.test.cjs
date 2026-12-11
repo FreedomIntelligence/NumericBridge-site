@@ -109,7 +109,7 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   assert.ok(onePlatform.includes('Shared framework: vLLM'));
   assert.doesNotMatch(onePlatform, /Compute platform B · /);
   assert.ok(await copy.isEnabled());
-  const guideUrl = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/3b0e9f0bd4584f96f7e967380cc3b7392b791853/skills/numericbridge/SKILL.md';
+  const guideUrl = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/99d946927104a2bb74d08ebcb66dbd89787373df/skills/numericbridge/SKILL.md';
   assert.ok(onePlatform.includes(guideUrl));
   await workload.getByRole('radio', {name: 'Image / video generation (Diffusion / DiT)', exact: true}).check();
   assert.match(await prompt.inputValue(), /nb-diffusion-v1/);

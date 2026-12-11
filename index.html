@@ -1226,7 +1226,7 @@ a.dp-side:hover{border-color:var(--ink)}
 }
 
 /* ---------- upstream contributions ---------- */
-.up-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:22px}
+.up-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:22px}
 .up-cards{display:grid;gap:12px}
 .up-card{display:grid;grid-template-columns:minmax(0,1fr) 232px 24px;gap:14px 20px;padding:16px 20px;border-radius:8px;align-items:center;cursor:pointer;transition:border-color .15s,background .15s}
 .up-card:hover{border-color:var(--ink)}
@@ -1278,7 +1278,7 @@ a.dp-side:hover{border-color:var(--ink)}
   .up-peek{display:none}
 }
 @media(max-width:600px){
-  .up-stats{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px}
+  .up-stats{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
   .up-tl{gap:4px}
   .up-st{font-size:10.5px}
 }
@@ -4560,6 +4560,7 @@ function paintUpstream(writeURL = true) {
     if (US.status === s) selectedStatus = b;
     $(".n", b).textContent = fmtInt(counts[s || "total"]);
   });
+  if (byId("uTotalStat")) byId("uTotalStat").textContent = fmtInt(counts.total);
   byId("uMergedStat").textContent = fmtInt(counts.merged);
   byId("uReviewStat").textContent = fmtInt(counts.review);
   byId("uMergedStat").classList.toggle("muted", !counts.merged);
@@ -4627,6 +4628,7 @@ RENDER.upstream = function renderUpstream(h) {
         </div>
       </header>
       <dl class="home-stats up-stats">
+        <div class="home-stat"><dt>${tx("已提交 PR", "Submitted PRs")}</dt><dd id="uTotalStat" class="home-stat-value">${fmtInt(c.total)}</dd></div>
         <div class="home-stat"><dt>${tx("已合并 PR", "Merged PRs")}</dt><dd id="uMergedStat" class="home-stat-value${c.merged ? "" : " muted"}">${fmtInt(c.merged)}</dd></div>
         <div class="home-stat"><dt>${tx("审核中", "Under review")}</dt><dd id="uReviewStat" class="home-stat-value${c.merged ? " muted" : ""}">${fmtInt(c.review)}</dd></div>
         <div class="home-stat"><dt>${tx("上游项目", "Projects")}</dt><dd class="home-stat-value muted">${fmtInt(UPSTREAM.projects.length)}</dd></div>
