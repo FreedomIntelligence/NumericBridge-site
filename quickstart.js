@@ -20,7 +20,7 @@
   let revision = 0;
   const text = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
 
-  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/99d946927104a2bb74d08ebcb66dbd89787373df/skills/numericbridge/SKILL.md';
+  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/36b7055f76f9ce8dfd22813839c86ce05bbd46f5/skills/numericbridge/SKILL.md';
 
   function fieldName(field) {
     if (field.type === 'radio') return field.closest('fieldset').querySelector('legend').textContent;
@@ -51,8 +51,8 @@
       : text('在原始工作负载上按固定的验收标准（nb-default-v1）复验。若验收未通过，在授权范围内继续诊断、修复并复验；非原版执行（patched 或 operator_policy）须保留原版基线数据。',
         'Verify the original workload against the fixed acceptance criterion (nb-default-v1). If acceptance fails, continue within your grant to diagnose, repair, and re-verify; keep stock baseline measurements whenever reporting patched or operator_policy results.');
 
-    lines.push('', text('通过所填的访问方式核对硬件型号，在已授权的账号、队列和设备配额内执行。先用 tools/recipe_lookup.py 查询「算力 × 任务 × 框架」标准采集方案；若缺少运行条件，给出本地可行的步骤，并说明还需要什么。',
-      'Confirm the device models using the access details above, then work within the authorized accounts, queues and device quotas. Check tools/recipe_lookup.py first for a standard hardware x task x framework collection recipe; if a prerequisite is missing, give the steps that can run locally and explain what else is needed.'));
+    lines.push('', text('通过所填的访问方式核对硬件型号，在已授权的账号、队列和设备配额内执行。优先用 tools/bootstrap_case.py 一键建案并查标准采集方案（tools/recipe_lookup.py），开跑前用 tools/check_env_parity.py 核对双端库版本并用 --jobs 2 并行采集；若缺少运行条件，给出本地可行的步骤，并说明还需要什么。',
+      'Confirm the device models using the access details above, then work within the authorized accounts, queues and device quotas. Prefer tools/bootstrap_case.py to initialize the case and look up standard recipes (tools/recipe_lookup.py), verify cross-side library parity with tools/check_env_parity.py before capture, and run independent sides concurrently (--jobs 2); if a prerequisite is missing, give the steps that can run locally and explain what else is needed.'));
 
     if (onePlatform.checked) {
       lines.push(text('单平台卡与 CPU 对比时，先运行 tools/cpu_reference.py plan 确认 CPU 参考精度（fp64/fp32）与内存余量；针对 vLLM/SGLang 等加速卡引擎，CPU 端默认走 PyTorch/Transformers/Diffusers 原生 eager 参考，不要强行编译引擎 CPU 后端。',
