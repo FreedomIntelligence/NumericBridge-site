@@ -2515,25 +2515,44 @@ function renderHomeCoverage(target) {
 }
 function homeResultsHtml() {
   const totals = S.community;
-  const repair = REPBY.get(FLOW_IDS.fix);
-  const metric = repair?.status === "validated" && repair.validation?.metrics?.find(m => m.id === "max_abs_nat");
-  const improvement = metric && Number.isFinite(metric.before) && Number.isFinite(metric.after) && metric.before > 0 && metric.after >= 0 && metric.after < metric.before
-    ? `${((1 - metric.after / metric.before) * 100).toFixed(1)}%` : null;
+  const errPattern = /err|mae|rmse|abs|diff|nll|nat|kl|js|l2|gap|logprob|drift|div/i;
+  const reductions = [];
+  for (const r of (REPAIRS || [])) {
+    if (r.status !== "validated") continue;
+    let best = null;
+    for (const m of (r.validation?.metrics || [])) {
+      const b = m.before, a = m.after;
+      if (typeof b === "number" && Number.isFinite(b) && typeof a === "number" && Number.isFinite(a) && b > 0 && a >= 0 && a < b) {
+        if (errPattern.test(`${m.id || ""} ${m.label || ""} ${m.unit || ""}`)) {
+          const pct = (1 - a / b) * 100;
+          if (best === null || pct > best) best = pct;
+        }
+      }
+    }
+    if (best !== null) reductions.push(best);
+  }
+  const avgReduction = reductions.length
+    ? `${(reductions.reduce((s, v) => s + v, 0) / reductions.length).toFixed(1)}%` : null;
   const uc = UPSTREAM.counts || { total: 0, merged: 0, review: 0, closed: 0 };
-  const projText = UPSTREAM.projects.join(tx("、", ", "));
-  const prStat = uc.merged > 0
-    ? { key: "prs", label: tx("上游 PR 已合并", "Upstream PRs merged"), value: fmtInt(uc.merged), href: "#/upstream",
-        note: tx(`共提交 ${fmtInt(uc.total)} 个${projText ? ` · ${projText}` : ""}`, `${fmtInt(uc.total)} submitted${projText ? ` · ${projText}` : ""}`) }
-    : { key: "prs", label: tx("上游 PR 贡献", "Upstream PRs"), value: uc.total ? fmtInt(uc.total) : null, href: "#/upstream",
-        note: uc.total ? tx(`已合并 0 · 审核中 ${fmtInt(uc.review)}${projText ? ` · ${projText}` : ""}`, `0 merged · ${fmtInt(uc.review)} open${projText ? ` · ${projText}` : ""}`) : null };
+  const projectCount = new Set((UPSTREAM.projects || []).map(p => String(p).trim().toLowerCase()).filter(Boolean)).size;
+  const prNotes = [];
+  if (uc.merged > 0) prNotes.push(tx(`已合并 ${fmtInt(uc.merged)}`, `${fmtInt(uc.merged)} merged`));
+  if (uc.review > 0) prNotes.push(tx(`审核中 ${fmtInt(uc.review)}`, `${fmtInt(uc.review)} open`));
+  if (projectCount > 0) prNotes.push(tx(`覆盖 ${fmtInt(projectCount)} 个开源项目`, `${fmtInt(projectCount)} projects`));
+  const prStat = {
+    key: "prs",
+    label: tx("已提交上游 PR", "Upstream PRs submitted"),
+    value: uc.total ? fmtInt(uc.total) : null,
+    href: "#/upstream",
+    note: prNotes.length ? prNotes.join(" · ") : null,
+  };
   const stats = [
     { key: "cases", label: tx("已收录精度案例", "Precision cases"), value: totals && fmtInt(totals.cases), href: "#/cases" },
-    { key: "issues", label: tx("已记录问题", "Recorded issues"), value: totals && fmtInt(totals.issues),
-      note: totals && tx(`${fmtInt(totals.confirmed_defects)} 个已确认缺陷`, `${fmtInt(totals.confirmed_defects)} confirmed defects`) },
-    { key: "improvement", label: tx("代表性修复：误差下降", "Example: error reduction"), value: improvement,
-      href: improvement && "#/report/case-mindspeed-zero-centered-rmsnorm?verification=verification-mindspeed-forward-and-operator-checks&solution=solution-mindspeed-zero-centered-gamma-patch",
-      note: improvement && tx(`MindSpeed · logprob 最大绝对误差 ${metric.before.toPrecision(4)} → ${fmtNum(metric.after)}`,
-        `MindSpeed · max absolute logprob error ${metric.before.toPrecision(4)} → ${fmtNum(metric.after)}`) },
+    { key: "issues", label: tx("已记录问题", "Recorded issues"), value: totals && fmtInt(totals.issues), href: "#/cases" },
+    { key: "improvement", label: tx("平均误差下降", "Avg. error reduction"), value: avgReduction,
+      href: avgReduction && "#/compare",
+      note: avgReduction && tx(`基于 ${fmtInt(reductions.length)} 项已验证精度修复`,
+        `Across ${fmtInt(reductions.length)} validated precision fixes`) },
     prStat,
   ];
   return `<section class="home-results" aria-labelledby="homeResultsTitle" data-ol="${tx("项目成果", "Project results")}"><h2 class="home-section-title" id="homeResultsTitle">${tx("项目成果", "Project results")}</h2>
@@ -2564,11 +2583,11 @@ RENDER[""] = function renderHome() {
       <ul class="home-affiliations" aria-label="${tx("参与机构", "Participating institutions")}">${institutions.map(name => `<li>${esc(name)}</li>`).join("")}</ul>
     </header>
     <section class="home-workflow" aria-label="${tx("适配流程", "Adaptation workflow")}" data-ol="${tx("流程概览", "Workflow")}">${sceneFlowHtml()}</section>
+    ${homeResultsHtml()}
     <section class="home-coverage" aria-labelledby="homeCoverageTitle" data-ol="${tx("硬件与软件栈覆盖", "Stack coverage")}">
       <div class="home-coverage-head"><h2 class="home-section-title" id="homeCoverageTitle">${tx("硬件与软件栈覆盖", "Hardware &amp; Software Coverage")}</h2><a class="link" href="#/cases">${tx("浏览案例库", "Browse cases")} <span aria-hidden="true">→</span></a></div>
       <div id="homeCoverageList"></div>
     </section>
-    ${homeResultsHtml()}
     <section class="home-resources" aria-label="${tx("MCP 接入与引用", "MCP access and citation")}" data-ol="${tx("MCP 与引用", "MCP & Citation")}">
       <section id="homeMcp" aria-labelledby="homeMcpTitle">
         <h2 class="home-section-title" id="homeMcpTitle">${tx("MCP 接入", "MCP access")}</h2>
