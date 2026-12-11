@@ -8,8 +8,8 @@
   <title>快速开始 · NumericBridge</title>
   <meta name="theme-color" content="#f7f5f2">
   <link rel="stylesheet" href="./site-header.css?v=1">
-  <link rel="stylesheet" href="./quickstart.css?v=8">
-  <script defer src="./quickstart.js?v=10"></script>
+  <link rel="stylesheet" href="./quickstart.css?v=9">
+  <script defer src="./quickstart.js?v=11"></script>
   <link rel="icon" type="image/x-icon" href="./assets/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" href="./assets/favicon.png" sizes="96x96">
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" sizes="any">
@@ -21,22 +21,23 @@
   <main class="wrap">
     <header class="intro">
       <h1 data-en="Quick Start">快速开始</h1>
-      <p data-en="Choose a workload and the hardware to compare. Fill in the run requirements to generate a prompt for your coding agent.">选好工作负载和要对比的硬件，填齐执行条件，即可生成给编程助手的提示词。</p>
+      <p data-en="Fill in the 5 essentials (model, framework, workload, comparison mode, and platform access) to generate a ready-to-run prompt for your coding agent.">只需填齐 5 项核心信息（模型、适配库、任务类型、对比方式与访问方式），即可生成可直接执行的提示词。</p>
     </header>
-    <noscript><p>请启用 JavaScript 生成提示词，或使用<a href="https://github.com/FreedomIntelligence/NumericBridge/blob/c936bcc1fb1fab120c35942ebd34ee2a991fd455/skills/numericbridge/references/prompt-template.md">中英双语任务模板 / Task template</a>。</p></noscript>
+    <noscript><p>请启用 JavaScript 生成提示词，或使用<a href="https://github.com/FreedomIntelligence/NumericBridge/blob/3b0e9f0bd4584f96f7e967380cc3b7392b791853/skills/numericbridge/references/prompt-template.md">中英双语任务模板 / Task template</a>。</p></noscript>
     <div class="workspace">
       <section class="panel" aria-labelledby="requirements-title">
         <h2 id="requirements-title" data-en="Run requirements">执行条件</h2>
         <form autocomplete="off" id="qs-form">
           <div class="fields">
             <label><span data-en="Model / checkpoint">模型 / 检查点</span><input id="model" type="text" required placeholder="Qwen/Qwen3-0.6B"></label>
-            <label><span data-en="Shared framework">共用适配库</span><input id="framework" type="text" required placeholder="vLLM / SGLang"></label>
+            <label><span data-en="Shared framework">共用适配库</span><input id="framework" type="text" required placeholder="vLLM / Transformers / Diffusers"></label>
             <fieldset class="choice-group wide">
               <legend data-en="Workload">任务类型</legend>
               <div class="choices">
                 <label><input type="radio" name="workload" value="inference" required><span data-en="Inference">推理</span></label>
                 <label><input type="radio" name="workload" value="sft" required><span data-en="Supervised fine-tuning (SFT)">监督微调（SFT）</span></label>
                 <label><input type="radio" name="workload" value="rl" required><span data-en="Reinforcement learning (RL)">强化学习（RL）</span></label>
+                <label><input type="radio" name="workload" id="diffusion-workload" value="diffusion" required><span data-en="Image / video generation (Diffusion / DiT)">图像 / 视频生成（Diffusion / DiT）</span></label>
                 <label><input type="radio" name="workload" id="other-workload" value="other" required><span data-en="Other">其他</span></label>
               </div>
             </fieldset>
@@ -44,7 +45,7 @@
             <fieldset class="choice-group wide">
               <legend data-en="Hardware comparison">对比方式</legend>
               <div class="choices comparison-choices">
-                <label><input type="radio" name="comparison" value="card-cpu" required><span data-en="One platform (accelerator card vs. CPU on the same platform)">单平台（同一平台的加速卡与 CPU 对比）</span></label>
+                <label><input id="one-platform" type="radio" name="comparison" value="card-cpu" required><span data-en="One platform (accelerator card vs. CPU on the same platform)">单平台（同一平台的加速卡与 CPU 对比）</span></label>
                 <label><input id="two-platforms" type="radio" name="comparison" value="card-card" required><span data-en="Two platforms (platform A’s accelerator card vs. platform B’s accelerator card)">双平台（平台 A 的加速卡与平台 B 的加速卡对比）</span></label>
               </div>
             </fieldset>
@@ -56,13 +57,31 @@
               <legend data-en="Compute platform B">算力平台 B</legend>
               <label><span data-en="Access method">访问方式</span><input id="accessB" type="text" required placeholder="本机、SSH 别名或调度队列名" data-en-placeholder="Local machine, SSH alias or scheduler queue"></label>
             </fieldset>
-            <label class="wide"><span data-en="Resources and constraints">可用资源与限制</span><textarea id="limits" rows="2" required placeholder="例如「限用一张卡」或「无额外限制」" data-en-placeholder="For example, one device only or no additional constraints"></textarea></label>
+          </div>
+
+          <div class="optional-section">
+            <h3 class="optional-title" data-en="Optional details">可选补充</h3>
+            <div class="fields optional-fields">
+              <div class="wide field-block">
+                <label for="model-source"><span data-en="Model path or download URL">模型路径 / 下载地址</span><em class="opt-tag" data-en="Optional">选填</em></label>
+                <input id="model-source" type="text" placeholder="例如：/data/models/Qwen3-0.6B 或 https://huggingface.co/..." data-en-placeholder="For example, /data/models/Qwen3-0.6B or https://huggingface.co/...">
+                <p class="field-hint" data-en="Large checkpoints and video models take time to download and some compute nodes are offline. Pre-downloading weights to local or shared storage before starting avoids timeouts.">大模型 / 视频模型下载耗时较长，且部分算力节点无外网；建议提前将权重下载到本地目录或共享存储并填入路径，避免任务阻塞或超时。</p>
+              </div>
+              <div class="wide field-block">
+                <label for="limits"><span data-en="Resources and constraints">可用资源与限制</span><em class="opt-tag" data-en="Optional">选填</em></label>
+                <input id="limits" type="text" placeholder="留空表示无额外限制；例如：限用 1 张卡、2 小时内完成" data-en-placeholder="Leave blank for no extra constraints; e.g., 1 card only, 2-hour cap">
+              </div>
+              <div class="wide field-block">
+                <label for="custom-requirements"><span data-en="Custom requirements">客制化需求</span><em class="opt-tag" data-en="Optional">选填</em></label>
+                <textarea id="custom-requirements" rows="2" placeholder="例如：重点比对 DiT 第 0/15/30 步 latent 与 SSIM；NPU 算子优化优先调用 cannbot；仅做评测不改代码" data-en-placeholder="For example, compare DiT steps 0/15/30 latents and SSIM; delegate NPU kernel tuning to cannbot; measure-only without repairs"></textarea>
+              </div>
+            </div>
           </div>
         </form>
       </section>
       <section class="panel preview" aria-labelledby="prompt-title">
         <div class="preview-heading"><h2 id="prompt-title" data-en="Your prompt">生成的提示词</h2><button id="qs-copy" type="button" class="primary" disabled data-en="Copy prompt">复制提示词</button></div>
-        <textarea id="prompt" readonly rows="10" aria-labelledby="prompt-title" aria-describedby="qs-status" placeholder="填齐执行条件后，这里会生成提示词。" data-en-placeholder="Your prompt will appear here once the run requirements are complete."></textarea>
+        <textarea id="prompt" readonly rows="14" aria-labelledby="prompt-title" aria-describedby="qs-status" placeholder="填齐上方 5 项必填信息后，这里会自动生成提示词。" data-en-placeholder="Your prompt will appear here once the 5 required fields are complete."></textarea>
         <p class="note" data-en="The prompt is generated locally in this tab.">提示词在当前标签页本地生成。</p>
         <p id="qs-status" role="status" aria-live="polite"></p>
       </section>

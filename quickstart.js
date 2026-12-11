@@ -4,9 +4,14 @@
   const get = id => document.getElementById(id);
   const form = get('qs-form');
   const otherWorkload = get('other-workload');
+  const diffusionWorkload = get('diffusion-workload');
   const workloadName = get('workload-name');
+  const onePlatform = get('one-platform');
   const twoPlatforms = get('two-platforms');
   const platformB = get('platform-b');
+  const modelSource = get('model-source');
+  const limits = get('limits');
+  const customReq = get('custom-requirements');
   const preview = get('prompt');
   const copy = get('qs-copy');
   const status = get('qs-status');
@@ -15,31 +20,51 @@
   let revision = 0;
   const text = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
 
-  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/c936bcc1fb1fab120c35942ebd34ee2a991fd455/skills/numericbridge/SKILL.md';
+  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/3b0e9f0bd4584f96f7e967380cc3b7392b791853/skills/numericbridge/SKILL.md';
 
   function fieldName(field) {
     if (field.type === 'radio') return field.closest('fieldset').querySelector('legend').textContent;
-    const name = field.labels[0].querySelector('span').textContent;
+    const label = field.labels?.[0];
+    const name = label?.querySelector('span')?.textContent || label?.textContent || '';
     const platform = field.closest('.platform')?.querySelector('legend').textContent;
     return platform ? platform + ' · ' + name : name;
   }
 
-  function buildPrompt(fields) {
+  function buildPrompt(requiredFields) {
     const lines = [text('请用 NumericBridge 在下列两端运行相同的模型和工作负载，比较数值结果并记录差异。',
       'Use NumericBridge to run the same model and workload on both devices, compare the numerical results and record any differences.'), ''];
-    for (const field of fields) {
+    for (const field of requiredFields) {
       if (field.type === 'radio' && !field.checked) continue;
       const value = field.type === 'radio' ? field.labels[0].textContent.trim() : field.value.trim();
       lines.push(fieldName(field) + text('：', ': ') + value);
     }
-    lines.push('', text('通过所填的访问方式核对硬件型号，在已授权的账号、队列和设备配额内执行。若缺少运行条件，给出本地可行的步骤，并说明还需要什么。',
-      'Confirm the device models using the access details above, then work within the authorized accounts, queues and device quotas. If a prerequisite is missing, give the steps that can run locally and explain what else is needed.'),
+    const sourceVal = modelSource.value.trim();
+    if (sourceVal) lines.push(fieldName(modelSource) + text('：', ': ') + sourceVal);
+    const limitsVal = limits.value.trim();
+    lines.push(fieldName(limits) + text('：', ': ') + (limitsVal || text('无额外限制', 'No additional constraints')));
+    const customVal = customReq.value.trim();
+    if (customVal) lines.push(fieldName(customReq) + text('：', ': ') + customVal);
+
+    const profileNote = diffusionWorkload.checked
+      ? text('在原始工作负载上按固定验收档位 nb-diffusion-v1（冻结共享初始噪声，比对 DiT 单步输出 diffusion-step、终态 latent 及像素/帧 SSIM/PSNR）复验。若验收未通过，在授权范围内继续诊断、修复并复验；非原版执行（patched 或 operator_policy）须保留原版基线数据。',
+        'Verify the original workload against the fixed nb-diffusion-v1 acceptance criterion (frozen shared initial noise, DiT single-step diffusion-step, final diffusion-latent, and pixel/frame SSIM/PSNR). If acceptance fails, continue within your grant to diagnose, repair, and re-verify; keep stock baseline measurements whenever reporting patched or operator_policy results.')
+      : text('在原始工作负载上按固定的验收标准（nb-default-v1）复验。若验收未通过，在授权范围内继续诊断、修复并复验；非原版执行（patched 或 operator_policy）须保留原版基线数据。',
+        'Verify the original workload against the fixed acceptance criterion (nb-default-v1). If acceptance fails, continue within your grant to diagnose, repair, and re-verify; keep stock baseline measurements whenever reporting patched or operator_policy results.');
+
+    lines.push('', text('通过所填的访问方式核对硬件型号，在已授权的账号、队列和设备配额内执行。先用 tools/recipe_lookup.py 查询「算力 × 任务 × 框架」标准采集方案；若缺少运行条件，给出本地可行的步骤，并说明还需要什么。',
+      'Confirm the device models using the access details above, then work within the authorized accounts, queues and device quotas. Check tools/recipe_lookup.py first for a standard hardware x task x framework collection recipe; if a prerequisite is missing, give the steps that can run locally and explain what else is needed.'));
+
+    if (onePlatform.checked) {
+      lines.push(text('单平台卡与 CPU 对比时，先运行 tools/cpu_reference.py plan 确认 CPU 参考精度（fp64/fp32）与内存余量；针对 vLLM/SGLang 等加速卡引擎，CPU 端默认走 PyTorch/Transformers/Diffusers 原生 eager 参考，不要强行编译引擎 CPU 后端。',
+        'For single-platform accelerator-vs-CPU comparison, run tools/cpu_reference.py plan first to select CPU reference precision (fp64/fp32) within host RAM; for accelerator-focused serving engines such as vLLM or SGLang, use native PyTorch/Transformers/Diffusers eager CPU as the numerical reference instead of porting the serving engine to CPU.'));
+    }
+
+    lines.push(
       text('获得后台运行授权后，可在授权范围内继续任务。传输证据时，只把获准的内容发送到指定目的地。',
         'Continue in the background when authorized for this task. Transfer only the approved evidence to its authorized destination.'),
       text('需要背景资料时，可查阅工作目录中的相关材料或参考 NumericBridge 公开案例。',
         'For background, consult relevant workspace files or the public NumericBridge cases.') + ' https://numericbridge.com/#/cases',
-      text('在原始工作负载上按固定的验收标准复验。若验收未通过，在授权范围内继续诊断、修复并复验；非原版执行（patched 或 operator_policy）须保留原版基线数据。',
-        'Verify the original workload against the fixed acceptance criterion. If acceptance fails, continue within your grant to diagnose, repair, and re-verify; keep stock baseline measurements whenever reporting patched or operator_policy results.'),
+      profileNote,
       text('确认属于上游库缺陷时，按 NumericBridge 统一 PR 格式记录贡献决策（contribution-decisions.json）并附带社区 PR 稿（patch_candidate，仅指向官方上游主仓与真实维护分支，不指向 NumericBridge 自有仓或个人 fork）；提交社区审核时仅送 NumericBridge 收件箱，不直接向上游仓库开 PR。',
         'For confirmed upstream library defects, record contribution-decisions.json and attach a patch_candidate PR draft following the unified NumericBridge PR format (targeting only the official upstream repository and a real maintained branch, never FreedomIntelligence/NumericBridge or a personal fork); when submitting for community review, send only to NumericBridge intake and never open upstream PRs directly.'),
       text('在本地交付结果、复现配置和证据路径。如果中途暂停，保存检查点，说明阻塞原因和下一步。',
