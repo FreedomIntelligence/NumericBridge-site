@@ -5,6 +5,11 @@
   const list = value => Array.isArray(value) ? value : [];
   const text = value => typeof value === 'string' ? value : '';
   const exact = value => Object.is(value, -0) ? '-0' : String(value);
+  const cleanHardware = value => {
+    const fn = globalThis.NumericBridgeHardware?.displayHardware;
+    return fn ? fn(value) : value;
+  };
+  const PAGE_SIZE = 5;
   const cached = new WeakMap();
 
   // Share complete reports and in-flight work across mounts using the same loader and locale.
@@ -70,10 +75,14 @@
     root.classList.add('ce-view');
     root.replaceChildren(panel);
     const current = () => root.firstElementChild === panel;
+    const head = el('div', '', 'ce-head');
     const heading = el('h3', t('逐案实测读数', 'Before and after by case'), 'ce-heading');
+    const collapseBtn = el('button', t('收起明细', 'Hide details'), 'btn sm ghost ce-collapse');
+    collapseBtn.type = 'button';
+    collapseBtn.setAttribute('aria-expanded', 'true');
+    head.append(heading, collapseBtn);
     const summary = el('p', '', 'ce-summary');
-    const note = el('p', t('每案先列一项指标，展开可查看全部读数。候选值包含已测试但未采用的方案。',
-      'One reading is shown per case. Expand for every reading, including tested candidates that were not selected.'), 'ce-note');
+    const bodyWrap = el('div', '', 'ce-body');
     const controls = el('div', '', 'ce-controls');
     const searchLabel = el('label', t('搜索', 'Search'), 'ce-search-label');
     const query = el('input', '', 'ce-search'); query.type = 'search';
@@ -96,10 +105,20 @@
       return node;
     }
     const readings = table(heading.textContent, 'ce-table ce-overview');
-    panel.append(heading, summary, note, controls, feedback, matchCount, readings);
-    summary.hidden = note.hidden = controls.hidden = feedback.hidden = retry.hidden = matchCount.hidden = readings.hidden = true;
+    const pager = el('nav', '', 'ce-pager');
+    pager.setAttribute('aria-label', t('逐案读数分页', 'Case reading pages'));
+    const prevBtn = el('button', t('上一页', 'Previous'), 'btn sm'); prevBtn.type = 'button';
+    const pageInfo = el('span', '', 'ce-page-info'); pageInfo.setAttribute('role', 'status');
+    const nextBtn = el('button', t('下一页', 'Next'), 'btn sm'); nextBtn.type = 'button';
+    const showAllBtn = el('button', t('展开全部', 'Show all'), 'btn sm ghost'); showAllBtn.type = 'button';
+    const pagerNav = el('div', '', 'ce-pager-nav'); pagerNav.append(prevBtn, pageInfo, nextBtn);
+    pager.append(pagerNav, showAllBtn);
+    bodyWrap.append(controls, feedback, matchCount, readings, pager);
+    panel.append(head, summary, bodyWrap);
+    collapseBtn.hidden = summary.hidden = controls.hidden = feedback.hidden = retry.hidden = matchCount.hidden = readings.hidden = pager.hidden = true;
 
     let chosen = new Set(), phase = 'idle', report = null, entries = [];
+    let page = 0, showAll = false, collapsed = false;
     const compact = value => exact(value).length > 11 ? String(Number(value.toPrecision(7))) : exact(value);
     function readingRow(body, pair, primary) {
       const row = body.insertRow();
@@ -113,8 +132,9 @@
       }
       return metric;
     }
-    const platformsLabel = (names, measured) => (measured ? t('本组实测平台', 'Measured platforms') : t('案例平台', 'Case platforms')) +
-      ' · ' + ([...names].join(' / ') || t('未单列', 'Unspecified'));
+    const formatPlatforms = names => [...new Set([...names].map(cleanHardware).filter(Boolean))].join(' / ');
+    const platformsLabel = (names, measured) => (measured ? t('实测平台', 'Measured') : t('平台', 'Platforms')) +
+      ' · ' + (formatPlatforms(names) || t('未单列', 'Unspecified'));
     function groupPanel(item, group) {
       const block = el('div', '', 'ce-group');
       const title = text(group.title) || t('测量组', 'Measurement group');
@@ -132,43 +152,75 @@
       const group = item.groups[0], pair = group.pairs[0];
       const body = el('tbody', '', 'ce-case'); body.dataset.caseId = item.id;
       const identity = el('th', '', 'ce-identity'); identity.scope = 'rowgroup'; identity.colSpan = 3;
+      const idRow = el('div', '', 'ce-id-row');
       const caseLink = link(item.title, '#/cases/' + encodeURIComponent(item.id), 'ce-case-link');
-      identity.append(caseLink);
-      if (item.title !== item.id) identity.append(el('span', item.id, 'ce-id'));
-      const context = el('span', platformsLabel(item.platforms, false), 'ce-case-platforms');
-      if (item.inMean) context.append(' · ', t('案例含平台均值样本', 'Contributes to platform means'));
-      identity.append(context); body.insertRow().append(identity);
+      idRow.append(caseLink);
+      const plats = formatPlatforms(item.platforms);
+      const meta = el('span', '', 'ce-case-meta');
+      if (plats) meta.append(el('span', plats, 'ce-case-platforms'));
+      if (item.inMean) meta.append(el('span', t('计入均值', 'In mean'), 'ce-mean-tag'));
+      if (meta.childNodes.length) idRow.append(meta);
+      identity.append(idRow); body.insertRow().append(identity);
       const metric = readingRow(body, pair, true); metric.parentElement.className = 'ce-primary';
-      if (text(group.title)) metric.append(el('span', group.title, 'ce-stage'));
-      metric.append(el('span', platformsLabel(group.platforms, true), 'ce-group-platforms'));
-      if (text(group.scope)) {
-        const scope = el('span', group.scope, 'ce-scope ce-preview-scope'); scope.title = group.scope; metric.append(scope);
-      }
+      const groupPlats = formatPlatforms(group.platforms);
+      if (groupPlats && groupPlats !== plats) metric.append(el('span', platformsLabel(group.platforms, true), 'ce-group-platforms'));
       const count = item.groups.reduce((n, g) => n + g.pairs.length, 0);
       const detail = el('details', '', 'ce-readings');
-      const toggle = el('summary', t('全部读数', 'All readings') + ' (' + count + ')');
+      const toggle = el('summary', count > 1 ? t('展开全部读数', 'All readings') + ' (' + count + ')' : t('查看范围与来源', 'Scope & source'));
       toggle.setAttribute('aria-label', toggle.textContent + ' · ' + item.id);
       detail.append(toggle);
       detail.addEventListener('toggle', () => {
         if (detail.open && !toggle.nextElementSibling) detail.append(...item.groups.map(g => groupPanel(item, g)));
       });
       const more = body.insertRow().insertCell(); more.className = 'ce-more'; more.colSpan = 3; more.append(detail);
-      const terms = [item.id, item.title, item.model, ...item.platforms,
+      const terms = [item.id, item.title, item.model, ...item.platforms, plats,
         ...item.groups.flatMap(g => [g.title, g.scope, ...g.platforms, ...g.pairs.flatMap(p => [p.label, p.id])])].join(' ').toLowerCase();
-      return {body, platforms: item.platforms, terms};
+      return {body, platforms: item.platforms, terms, inMean: item.inMean};
     }
-    function filter() {
+    function applyCollapse() {
+      bodyWrap.hidden = collapsed;
+      collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+      collapseBtn.textContent = collapsed ? t('展开逐案明细', 'Show details') : t('收起明细', 'Hide details');
+    }
+    function filter(resetPage = false) {
+      if (resetPage) page = 0;
       const terms = query.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      let count = 0;
+      const matched = [];
       for (const item of entries) {
         const match = (!platformFilter.checked || [...chosen].some(p => item.platforms.has(p))) && terms.every(s => item.terms.includes(s));
-        item.body.hidden = !match;
-        if (match) count++;
+        if (match) matched.push(item);
+        else item.body.hidden = true;
       }
-      readings.hidden = count === 0;
-      matchCount.hidden = count > 0 && !terms.length && !platformFilter.checked;
+      // Prioritize cases touching the selected platforms, then cases contributing to means.
+      if (chosen.size) {
+        matched.sort((a, b) => {
+          const ah = [...chosen].some(p => a.platforms.has(p)) ? 1 : 0;
+          const bh = [...chosen].some(p => b.platforms.has(p)) ? 1 : 0;
+          return (bh - ah) || (Number(b.inMean) - Number(a.inMean));
+        });
+      }
+      const total = matched.length;
+      const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      page = Math.max(0, Math.min(page, pages - 1));
+      const start = showAll ? 0 : page * PAGE_SIZE;
+      const end = showAll ? total : start + PAGE_SIZE;
+      const shown = new Set(matched.slice(start, end));
+      for (const item of matched) {
+        item.body.hidden = !shown.has(item);
+        if (shown.has(item)) readings.append(item.body);
+      }
+      readings.hidden = total === 0;
+      pager.hidden = total <= PAGE_SIZE;
+      if (!pager.hidden) {
+        pagerNav.hidden = showAll;
+        prevBtn.disabled = page === 0;
+        nextBtn.disabled = page >= pages - 1;
+        pageInfo.textContent = t(`第 ${page + 1} / ${pages} 页（共 ${total} 案）`, `Page ${page + 1} of ${pages} (${total} cases)`);
+        showAllBtn.textContent = showAll ? t('恢复分页', 'Paginate') : t(`展开全部 (${total})`, `Show all (${total})`);
+      }
+      matchCount.hidden = total > 0 && !terms.length && !platformFilter.checked;
       matchCount.textContent = !entries.length ? t('暂无已核实的成对读数。', 'No paired readings are available.') :
-        count === 0 ? t('没有匹配的案例。', 'No matching cases.') : t('当前显示 ' + count + ' 个案例。', 'Cases shown: ' + count + '.');
+        total === 0 ? t('没有匹配的案例。', 'No matching cases.') : t('当前匹配 ' + total + ' 个案例。', 'Matching cases: ' + total + '.');
     }
     function showReport(data) {
       const cases = casesWithReadings(data.cases);
@@ -178,11 +230,13 @@
       entries = newEntries;
       readings.append(...entries.map(entry => entry.body));
       report = data;
-      summary.textContent = t('精度评测与修复案例共 ' + data.total + ' 个 · 有前后读数 ' + paired + ' 个 · 其中参与平台均值 ' + mean + ' 个',
-        'Precision evaluation and repair cases: ' + data.total + ' · With before/after readings: ' + paired + ' · Of these, in platform means: ' + mean);
-      summary.hidden = note.hidden = false;
+      summary.textContent = t('共 ' + paired + ' 个有前后对比读数的案例（其中 ' + mean + ' 个计入平台均值 · 总案例库 ' + data.total + ' 个）',
+        paired + ' cases with before/after readings (' + mean + ' in platform means · ' + data.total + ' total)');
+      summary.hidden = false;
+      collapseBtn.hidden = !paired;
       controls.hidden = !paired;
-      filter();
+      applyCollapse();
+      filter(true);
     }
     function showStatus() {
       const missing = report?.unavailable || 0;
@@ -209,13 +263,17 @@
       showStatus();
     }
     retry.onclick = request;
-    query.oninput = platformFilter.onchange = filter;
+    collapseBtn.onclick = () => { collapsed = !collapsed; applyCollapse(); };
+    prevBtn.onclick = () => { if (page > 0) { page--; filter(false); } };
+    nextBtn.onclick = () => { page++; filter(false); };
+    showAllBtn.onclick = () => { showAll = !showAll; page = 0; filter(false); };
+    query.oninput = platformFilter.onchange = () => filter(true);
     return {setVisible(visible, platforms = []) {
       if (!current()) return;
       chosen = new Set(list(platforms)); root.hidden = !visible;
       if (!visible) return;
       if (phase === 'idle') request();
-      else if (report && platformFilter.checked) filter();
+      else if (report) filter(true);
     }};
   }
 

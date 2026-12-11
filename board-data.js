@@ -396,7 +396,7 @@
       if (!byId.has(ev.contribution_id)) byId.set(ev.contribution_id, []);
       byId.get(ev.contribution_id).push(ev);
     });
-    var contributions = items.map(function (item) {
+    var contributions = items.map(function (item, idx) {
       var evs = (byId.get(item.id) || []).slice().sort(function (a, b) {
         return String(a.date || "").localeCompare(String(b.date || ""));
       });
@@ -416,8 +416,18 @@
         observed_at: latest ? latest.observed_at : null,
         merge_commit: (mrg && mrg.commit) || (rel && rel.commit) || null,
         release_tag: (rel && rel.release) || (mrg && mrg.release) || null,
+        _order: idx,
       });
     });
+    var sortDate = function (c) {
+      return String(c.merged_at || c.submitted_at || c.released_at || c.discovered_at || "");
+    };
+    contributions.sort(function (a, b) {
+      return sortDate(b).localeCompare(sortDate(a))
+        || String(b.submitted_at || "").localeCompare(String(a.submitted_at || ""))
+        || (b._order - a._order);
+    });
+    contributions.forEach(function (c) { delete c._order; });
     var projects = [];
     contributions.forEach(function (c) {
       if (c.project && projects.indexOf(c.project) < 0) projects.push(c.project);
