@@ -4232,7 +4232,6 @@ RENDER.compare = function renderCompare(h) {
       </div>
       <section aria-labelledby="cResultsTitle"><header class="cmp-results-head"><h2 id="cResultsTitle">${tx("实测指标", "Measured metrics")}</h2>
         <button class="cmp-switch" type="button" id="cOptimize" role="switch" aria-checked="false" aria-controls="cTbl cCaseEffects"><span class="cmp-switch-track" aria-hidden="true"></span>${tx("显示优化效果", "Show optimization effect")}</button></header>
-        <h3 class="cmp-mean-title" id="cMeanTitle" hidden>${tx("所选平台的指标均值", "Metric means for selected platforms")}</h3>
         <p class="cmp-empty" id="cEmpty" role="status" hidden></p>
         <div class="cmptbl" id="cTbl" role="region" aria-labelledby="cResultsTitle" tabindex="0"></div>
         <p class="cmp-note">${tx("修复前后取同一批复验的均值。测试配置可能不同，读数不作硬件排名。", "Before and after use the same set of paired tests. Test configurations may differ; these readings do not rank hardware.")}</p>
@@ -4297,7 +4296,6 @@ function paintCmpOptimization() {
   const toggle = byId("cOptimize");
   toggle.setAttribute("aria-checked", String(CS.optimized));
   cmpEffects.setVisible(CS.optimized, CS.picks);
-  byId("cMeanTitle").hidden = !CS.optimized;
   for (const cell of cells) {
     const { before, after, metric } = cell.dataset;
     const value = Number(CS.optimized ? after : before);
