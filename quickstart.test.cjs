@@ -102,7 +102,7 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   assert.ok(onePlatform.includes('Shared framework: vLLM'));
   assert.doesNotMatch(onePlatform, /Compute platform B · /);
   assert.ok(await copy.isEnabled());
-  const guideUrl = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/2764e7dd2456fe4144e9d4e288f12f05fb6abbb5/skills/numericbridge/SKILL.md';
+  const guideUrl = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/c936bcc1fb1fab120c35942ebd34ee2a991fd455/skills/numericbridge/SKILL.md';
   assert.ok(onePlatform.includes(guideUrl));
   assert.match(onePlatform, /compare the numerical results/);
   assert.doesNotMatch(onePlatform, /starting with the numericbridge skill/i);
