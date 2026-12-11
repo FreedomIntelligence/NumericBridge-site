@@ -20,7 +20,7 @@
   let revision = 0;
   const text = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
 
-  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/36b7055f76f9ce8dfd22813839c86ce05bbd46f5/skills/numericbridge/SKILL.md';
+  const workflowGuide = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/main/skills/numericbridge/SKILL.md';
 
   function fieldName(field) {
     if (field.type === 'radio') return field.closest('fieldset').querySelector('legend').textContent;
@@ -31,8 +31,13 @@
   }
 
   function buildPrompt(requiredFields) {
-    const lines = [text('请用 NumericBridge 在下列两端运行相同的模型和工作负载，比较数值结果并记录差异。',
-      'Use NumericBridge to run the same model and workload on both devices, compare the numerical results and record any differences.'), ''];
+    const lines = [
+      text('请用最新的 NumericBridge 仓库在下列两端运行相同的模型和工作负载，比较数值结果并记录差异。',
+        'Use the latest NumericBridge repository to run the same model and workload on both devices, compare the numerical results and record any differences.'),
+      text('开始前先拉取或更新到最新的 NumericBridge 仓库（https://github.com/FreedomIntelligence/NumericBridge.git，main 分支），记录实际检出的 commit SHA 后再执行。',
+        'Before starting, clone or update to the latest NumericBridge repository (https://github.com/FreedomIntelligence/NumericBridge.git, main branch) and record the checked-out commit SHA.'),
+      '',
+    ];
     for (const field of requiredFields) {
       if (field.type === 'radio' && !field.checked) continue;
       const value = field.type === 'radio' ? field.labels[0].textContent.trim() : field.value.trim();
