@@ -532,6 +532,13 @@
       <dialog class="lc-option-dialog" aria-labelledby="lc-option-title"><div class="lc-modal-bar"><h2 id="lc-option-title"></h2><button type="button" class="iconbtn" data-options-close aria-label="${tx('关闭选项','Close options')}">×</button></div><div class="lc-option-body"><label class="lc-option-search"><svg class="lc-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span class="sr">${tx('搜索选项','Search options')}</span><input type="search" data-options-search placeholder="${tx('搜索或输入名称','Search or enter a name')}"></label><div class="lc-option-grid" data-options-list></div></div></dialog>
       <dialog class="lc-case-dialog" aria-labelledby="lc-case-title"><div class="lc-modal-bar"><span>${tx('案例详情','Case detail')}</span><div class="lc-detail-actions"><button class="btn sm" type="button" data-copy>${tx('复制链接','Copy link')}</button><button type="button" class="iconbtn" data-detail-close aria-label="${tx('关闭案例详情','Close case detail')}">×</button></div></div><article class="lc-detail" id="lc-detail"></article></dialog><dialog class="lc-evidence-drawer" aria-labelledby="lc-evidence-title"><div class="lc-modal-bar"><h2 id="lc-evidence-title" tabindex="-1">${tx('实测配置','Tested settings')}</h2><button type="button" class="iconbtn" data-evidence-close aria-label="${tx('关闭配置','Close settings')}">×</button></div><div class="lc-evidence-body" data-evidence-body></div></dialog></div>`;
     const list=root.querySelector('.lc-list'),detail=root.querySelector('.lc-detail'),dialog=root.querySelector('.lc-case-dialog'),optionDialog=root.querySelector('.lc-option-dialog');
+    const cleanHardware=raw=>globalThis.NumericBridgeHardware?.displayHardware?globalThis.NumericBridgeHardware.displayHardware(raw):raw;
+    const syncLegendSelection=field=>{
+      const box=root.querySelector(`[data-choices="${field}"]`);
+      const summary=box?.closest('.lc-select-field')?.querySelector('legend .lc-selection');
+      if(!summary)return;
+      summary.hidden=!!box.querySelector(`[data-choose-field="${field}"][aria-pressed="true"]:not([hidden])`);
+    };
     const previewWidths=new WeakMap();
     const previewResize=new ResizeObserver(entries=>{
       for(const {target} of entries){
@@ -539,6 +546,8 @@
         if(width===previewWidths.get(target))continue;
         previewWidths.set(target,width);
         fitPreviewChoices(target);
+        const field=target.dataset.choices||target.closest('[data-choices]')?.dataset.choices;
+        if(field==='library'||field==='version')syncLegendSelection(field);
       }
     });
     let lastTrigger=null,activeField='',optionReturn=null,detailHash='',closingDetail=false,copyAttempt;
@@ -688,6 +697,7 @@
         fitPreviewChoices(row);
         previewResize.observe(row);
       }
+      if(!expanded)syncLegendSelection('library');
     }
     function paintChoices(field,expanded=false) {
       const box=expanded?root.querySelector('[data-options-list]'):root.querySelector(`[data-choices="${field}"]`);
@@ -717,6 +727,7 @@
             fitPreviewChoices(box);
             previewResize.observe(box);
           }
+          syncLegendSelection('version');
           return;
         }
         const custom=releaseVersion.test(query)&&![...labels.values()].flat().some(value=>
@@ -882,8 +893,8 @@
         if(!checks.length)outcomes.add(sd.evidence_level==='source-inspected'?'not-runtime-tested':'no-verification');
         return [solution.id,{title:copy.title||action,summary:copy.summary||(copy.title!==action?action:''),checks,outcomes}];
       }));
-      const renderSolution=solution=>{
-        const {title,checks,outcomes}=solutionDetails.get(solution.id);
+      const renderSolution=(solution,single=false)=>{
+        const {title,summary,checks,outcomes}=solutionDetails.get(solution.id);
         const matched=groups.flatMap(({label,columns})=>columns.filter(col=>col.solution.id===solution.id).map(col=>({label,
           verification:col.verification.id,metrics:col.metrics.map((metric,i)=>({...metric,peers:columns.map(peer=>peer.metrics[i].after)}))})));
         const replaced=new Set(matched.map(result=>result.verification));
@@ -893,23 +904,32 @@
           !results?(checks.length&&pending?tx('正在读取结果…','Loading results…'):
             outcomes.has('not-runtime-tested')?verificationLabels['not-runtime-tested']:tx('暂无实测指标','No measured metrics available')):'';
         const reports=checks.map((check,i)=>`<a class="lc-entry-action" href="${esc(reportLink(c,'verification',check.id,reportFilters,issueId,solution.id))}">${tx('查看复验明细','View verification details')}${checks.length>1?` ${i+1}`:''} ${icon('arrow')}</a>`).join('');
+        const badges=single&&outcomes.size?`<span class="lc-verification-list">${[...outcomes].map(verificationBadge).join('')}</span>`:'';
+        const desc=single&&summary?`<p class="lc-solution-summary">${esc(summary)}</p>`:'';
         return {
-          header:`<div class="lc-solution-head"><h4 id="lc-selected-solution">${esc(title)}</h4>${reports}</div>`,
+          header:`<div class="lc-solution-head-wrap"><div class="lc-solution-head"><div class="lc-solution-title-group"><h4 id="lc-selected-solution">${esc(title)}</h4>${badges}</div>${reports}</div>${desc}</div>`,
           evidence:results+(status?`<p class="lc-solution-action" role="status">${status}</p>`:'')
         };
       };
-      const choices=solutionRows.length?`<div class="lc-solution-choices" role="group" aria-label="${tx('修复方案','Fix options')}">${solutionRows.map(solution=>{
+      const choices=solutionRows.length>1?`<div class="lc-solution-choices" role="group" aria-label="${tx('修复方案','Fix options')}">${solutionRows.map(solution=>{
         const {title,summary,outcomes}=solutionDetails.get(solution.id);
         const heading=`<span class="lc-solution-head"><strong>${esc(title)}</strong><span class="lc-verification-list">${[...outcomes].map(verificationBadge).join('')}</span></span>`;
         const content=heading+(summary?`<span class="lc-solution-summary">${esc(summary)}</span>`:'');
-        return solutionRows.length>1?`<button type="button" class="lc-solution-choice" aria-controls="lc-solution-result" aria-pressed="${solution===selectedSolution}" data-pick-solution="${esc(solution.id)}">${content}</button>`:`<div class="lc-solution-choice">${content}</div>`;
+        return `<button type="button" class="lc-solution-choice" aria-controls="lc-solution-result" aria-pressed="${solution===selectedSolution}" data-pick-solution="${esc(solution.id)}">${content}</button>`;
       }).join('')}</div>`:'';
-      const initialSolution=selectedSolution&&renderSolution(selectedSolution);
+      const singleSolution=solutionRows.length===1;
+      const initialSolution=selectedSolution&&renderSolution(selectedSolution,singleSolution);
       const solutionSection=selectedSolution||focused||issues.length?`<section class="lc-section" data-solutions><h3>${tx('方案与结果','Fix options & results')}</h3>${selectedSolution?`${choices}<div id="lc-solution-result" class="lc-solution" role="region" aria-labelledby="lc-selected-solution" data-solution="${esc(selectedSolution.id)}"${pending?' aria-busy="true"':''}>${initialSolution.header}${initialSolution.evidence}</div>`:`<p class="lc-muted">${tx('暂无修复方案','No fix option recorded')}</p>`}</section>`:'';
       const shownRecords=new Set([focused?.config?.recordId,...effects.map(e=>e.record.id)].filter(Boolean));
-      const shownConfigs=focused&&shownRecords.size?c.configurations.filter(config=>config.kind==='repair'&&shownRecords.has(config.recordId)):c.configurations;
+      const rawConfigs=focused&&shownRecords.size?c.configurations.filter(config=>config.kind==='repair'&&shownRecords.has(config.recordId)):c.configurations;
+      const seenConfigs=new Set();
+      const shownConfigs=rawConfigs.filter(config=>{
+        const sig=environmentLabel(config)+'|'+config.libraries.map(lib=>`${lib.name}=${libraryVersion(lib)}`).join(',');
+        if(seenConfigs.has(sig))return false;
+        seenConfigs.add(sig);return true;
+      });
       const configurations=shownConfigs.length?`<section class="lc-section lc-configurations"><h3>${tx('测试环境','Test environment')}</h3>${shownConfigs.map(config=>`<div><p>${esc(environmentLabel(config))}</p><ul>${config.libraries.map(lib=>`<li><b>${esc(lib.name)}</b>${libraryVersion(lib)?` <span>${esc(libraryVersion(lib))}</span>`:''}</li>`).join('')}</ul></div>`).join('')}</section>`:'';
-      const request=`<dl class="lc-request">${[['hardware',tx('硬件','Hardware')],['model',tx('模型','Model')],['framework',tx('库 / 框架','Library / framework')],['task',tx('任务','Task')]].map(([k,label])=>`<div><dt>${label}</dt><dd>${esc((k==='task'?taskLabel(d.request[k]):d.request[k])??tx('未记录','Not recorded'))}</dd></div>`).join('')}</dl>`;
+      const request=`<dl class="lc-request">${[['hardware',tx('硬件','Hardware')],['model',tx('模型','Model')],['framework',tx('库 / 框架','Library / framework')],['task',tx('任务','Task')]].map(([k,label])=>`<div><dt>${label}</dt><dd>${esc((k==='task'?taskLabel(d.request[k]):k==='hardware'?cleanHardware(d.request[k]):d.request[k])??tx('未记录','Not recorded'))}</dd></div>`).join('')}</dl>`;
       const copy=description(focused?'issue':'case',focused?.issue||row);
       const comparisons=focused?[]:c.observations.filter(o=>o.kind==='comparison').sort(compareEvaluations);
       const summaries=!solutionRows.length&&!issues.length?[...new Set(comparisons.map(({record})=>description('comparison',record).summary||record.summary).filter(text=>text&&text!==copy.summary))]:[];
@@ -940,7 +960,7 @@
         // Keep the existing report links and their focus when evidence arrives.
         const header=body.firstElementChild;
         while(header.nextSibling)header.nextSibling.remove();
-        const {evidence}=renderSolution(selectedSolution);
+        const {evidence}=renderSolution(selectedSolution,singleSolution);
         header.insertAdjacentHTML('afterend',evidence);
         body.removeAttribute('aria-busy');
       };
@@ -1005,7 +1025,7 @@
       const key=({architecture,checkpoint})=>JSON.stringify([architecture,checkpoint]);
       const selected=Math.max(0,choices.findIndex(choice=>key(choice)===recommendationTab));
       recommendationTab=key(choices[selected]);
-      const tabs=choices.length>1?`<div class="lc-rec-tabs" role="tablist" aria-label="${tx('推荐型号','Recommended checkpoints')}">${choices.map((choice,i)=>`<button type="button" role="tab" id="lc-rec-tab-${i}" aria-controls="lc-rec-panel-${i}" aria-selected="${i===selected}" tabindex="${i===selected?0:-1}" data-rec-choice="${esc(key(choice))}"><span>${esc(choice.checkpoint||architectureHeading(choice.architecture))}</span>${choice.checkpoint&&groups.length>1?`<small>${esc(choice.architecture==='unknown'?tx('架构未确认','Architecture uncertain'):choice.architecture)}</small>`:''}</button>`).join('')}</div>`:'';
+      const tabs=choices.length>1?`<div class="lc-rec-tabs" role="tablist" aria-label="${tx('推荐型号','Recommended checkpoints')}">${choices.map((choice,i)=>`<button type="button" role="tab" id="lc-rec-tab-${i}" aria-controls="lc-rec-panel-${i}" aria-selected="${i===selected}" tabindex="${i===selected?0:-1}" data-rec-choice="${esc(key(choice))}"><span>${esc(choice.checkpoint||architectureLabel(choice.architecture))}</span>${choice.checkpoint&&groups.length>1?`<small>${esc(architectureLabel(choice.architecture))}</small>`:''}</button>`).join('')}</div>`:'';
       const panels=choices.map(({architecture,checkpoint,configs},i)=>{
         const tested=configs.map(({config,library,binding,scope})=>{
           const data=config.searchConfig;
@@ -1020,7 +1040,7 @@
           const adaptation=[binding?description('candidate',binding.solution).title:'',binding?scope:'',typeof intervention==='string'?intervention:''].filter(Boolean);
           const previewId=evidenceRows.push({config,adaptation})-1;
           const label=tx('查看配置','View settings');
-          const rawHardware=globalThis.NumericBridgeHardware?.displayHardware?globalThis.NumericBridgeHardware.displayHardware(config.hardware):config.hardware;
+          const rawHardware=cleanHardware(config.hardware);
           const hardwareLabel=rawHardware.replace(/^\s*\d+\s*(?:×\s*|x\s+|张\s*|块\s*|卡\s+)/i,'').trim()||rawHardware;
           return `<li class="lc-scoped-config" data-checkpoint="${esc(checkpoint)}" data-framework-version="${esc(library.version||'')}">
             <div class="lc-scoped-top"><div class="lc-scoped-stack">
@@ -1029,13 +1049,13 @@
             ${dependencies.length?`<div class="lc-scoped-dependencies"><span>${tx('实测依赖','Tested dependencies')}</span><ul>${dependencies.map(dep=>`<li>${esc(dep)}</li>`).join('')}</ul></div>`:''}
             ${adaptation.length?`<p class="lc-scoped-adaptation"><b>${tx('适配','Adaptation')}</b> ${esc([...new Set(adaptation)].join(' · '))}</p>`:''}</li>`;
         }).join('');
-        const heading=architectureHeading(architecture);
-        const entry=configs.length?`<article class="lc-scoped-recommendation"><h4>${esc(checkpoint)}</h4><ul class="lc-scoped-configs">${tested}</ul></article>`:`${checkpoint?`<p class="lc-architecture-checkpoint">${esc(checkpoint)}</p>`:''}${moduleEmpty(tx('暂无已验证配置','No verified configuration yet'))}`;
-        return `<div class="lc-rec-panel" id="lc-rec-panel-${i}"${tabs?` role="tabpanel" aria-labelledby="lc-rec-tab-${i}"`:''} tabindex="0"${i===selected?'':' hidden'}><section class="lc-architecture" data-architecture="${esc(architecture)}"><h3>${esc(heading)}</h3>${entry}</section></div>`;
+        const archTag=`<span class="lc-arch-tag">${esc(architectureLabel(architecture))}</span>`;
+        const entry=configs.length?`<article class="lc-scoped-recommendation"><div class="lc-scoped-head"><h4>${esc(checkpoint)}</h4>${archTag}</div><ul class="lc-scoped-configs">${tested}</ul></article>`:`<div class="lc-scoped-head lc-scoped-head-empty">${checkpoint?`<p class="lc-architecture-checkpoint">${esc(checkpoint)}</p>`:''}${archTag}</div>${moduleEmpty(tx('暂无已验证配置','No verified configuration yet'))}`;
+        return `<div class="lc-rec-panel" id="lc-rec-panel-${i}"${tabs?` role="tabpanel" aria-labelledby="lc-rec-tab-${i}"`:''} tabindex="0"${i===selected?'':' hidden'}><section class="lc-architecture" data-architecture="${esc(architecture)}">${entry}</section></div>`;
       }).join('');
       return tabs+panels;
     }
-    const architectureHeading=architecture=>architecture==='unknown'?tx('架构未标注','Architecture not labeled'):tx(architecture+' 推荐配置',architecture+' recommendations');
+    const architectureLabel=architecture=>architecture==='unknown'?tx('架构未标注','Architecture not labeled'):architecture;
     const moduleEmpty=text=>`<p class="lc-module-empty">${esc(text)}</p>`;
     function render(syncURL=true) {
       const filterKey=JSON.stringify([...configurationFields,'series'].map(field=>state[field]));
@@ -1052,10 +1072,12 @@
         const {case:c,config,library,solution}=recommendation;
         const version=libraryVersion(library),requested=requestedVersion(state.version);
         const details=solution?'':`<button class="lc-entry-action" type="button" data-case="${esc(c.row.id)}" aria-haspopup="dialog">${tx('配置与验证详情','Configuration & verification')} ${icon('arrow')}</button>`;
+        const primaryLibKey=choiceKey(canonical('library',library.name));
+        const companionLibs=config.libraries.filter(lib=>!(choiceKey(canonical('library',lib.name))===primaryLibKey&&(lib.version||'')===(library.version||'')));
         return `<div class="lc-recommend-head"><h3>${esc(library.name)}${version?` <span class="lc-recommend-version">${esc(version)}</span>`:''}${solution?` <span class="lc-recommend-patch">${icon('wrench')}${tx('本地修复','local fix')}</span>`:''}</h3>${details}</div>
           ${recommendation.differences.includes('version')?`<p class="lc-version-change">${version&&version!==requested?`${tx('版本调整','Version change')}: ${esc(requested)} → ${esc(version)}`:tx('已显示其他版本的记录','Showing records for a different version')}</p>`:''}
           <dl class="lc-recommend-config"><div><dt>${icon('chip')}${tx('硬件','Hardware')}</dt><dd title="${esc(config.hardware)}">${esc(state.hardware)}</dd></div><div><dt>${icon('layers')}${tx('实测模型','Tested model')}</dt><dd>${esc(config.model)}</dd></div><div><dt>${icon('target')}${tx('任务','Task')}</dt><dd>${esc(taskLabel(state.task||config.tasks[0]||tx('未记录','Not recorded')))}</dd></div></dl>
-          <section class="lc-stack" aria-label="${tx('库版本搭配','Library version combination')}"><h4>${tx('库版本搭配','Library version combination')}</h4><dl class="lc-recommend-config">${config.libraries.map(lib=>`<div><dt>${esc(lib.name)}</dt><dd>${esc(libraryVersion(lib)||'—')}</dd></div>`).join('')}</dl></section>`;
+          ${companionLibs.length?`<section class="lc-stack" aria-label="${tx('库版本搭配','Library version combination')}"><h4>${tx('库版本搭配','Library version combination')}</h4><dl class="lc-recommend-config">${companionLibs.map(lib=>`<div><dt>${esc(lib.name)}</dt><dd>${esc(libraryVersion(lib)||'—')}</dd></div>`).join('')}</dl></section>`:''}`;
       })():moduleEmpty(ready&&lookup.recommendation_gaps.includes('specific-model-required-for-recommendation')?
         tx('暂时没有适用于整个模型系列的推荐配置','No recommended configuration for the entire model family yet'):
         tx('暂时没有推荐配置','No recommended configuration yet')))+`</div>`;
@@ -1096,6 +1118,8 @@
       issueBody.querySelector('.lc-module-empty')?.remove();
       if(!issues.length)issueBody.insertAdjacentHTML('beforeend',moduleEmpty(tx('暂时没有相关的问题','No related issues yet')));
       const related=issueBody.parentElement;
+      const relatedHeading=related.querySelector('h2');
+      if(relatedHeading)relatedHeading.innerHTML=`${tx('相关问题','Related issues')} <span class="lc-count">${issues.length}</span>`;
       related.classList.toggle('lc-issue-paged',issues.length>1);
       related.querySelector('[data-issue-pages]')?.remove();
       if(issues.length>1){
@@ -1121,9 +1145,26 @@
       const evaluationList=items=>items.length?`<ul class="lc-evaluation-links">${items.map(({c,config,record})=>{
         const size=config.searchConfig.model_size;
         const title=description('comparison',record).title;
-        const model=esc(config.model)+(size==='unknown'||(size!=='tiny'&&choiceKey(config.model).includes(choiceKey(size)))?'':' · '+esc(display('model_size',size)));
+        const titleKey=choiceKey(title);
+        const modelText=config.model||'';
+        const shortModel=modelText.split('/').at(-1);
+        const modelInTitle=modelText&&(titleKey.includes(choiceKey(modelText))||(shortModel&&titleKey.includes(choiceKey(shortModel))));
+        const sizeText=size&&size!=='unknown'&&!(size!=='tiny'&&choiceKey(modelText).includes(choiceKey(size)))?display('model_size',size):'';
+        const sides=[...new Set((record.sides||[]).map(s=>cleanHardware(s.hardware)).filter(Boolean))];
+        const sideCovered=s=>{
+          const core=s.replace(/^\s*(?:\d+\s*[×x]\s*)?(?:NVIDIA|Ascend|AMD|Intel|Moore Threads)\s+/i,'').trim();
+          return titleKey.includes(choiceKey(s))||(core&&titleKey.includes(choiceKey(core)));
+        };
+        const sidesText=sides.length&&!sides.every(sideCovered)?sides.join(' ↔ '):'';
+        const tasksText=config.tasks.map(taskLabel).filter(t=>t&&!titleKey.includes(choiceKey(t))).join(' / ');
+        const subParts=[
+          modelInTitle?'':modelText,
+          sizeText&&!titleKey.includes(choiceKey(sizeText))?sizeText:'',
+          sidesText,
+          tasksText
+        ].filter(Boolean);
         const href=reportLink(c,'comparison',record.id,{...state,allowAlternatives,showingExample,evaluationPage});
-        return `<li><a class="lc-evaluation-entry" data-evaluation-detail="${esc(record.id)}" href="${esc(href)}"><span class="lc-evaluation-mark">${icon('book')}</span><span class="lc-evaluation-copy"><strong>${esc(title)}</strong><small>${model}</small></span><span class="lc-entry-action"><span>${tx('查看明细','View details')}</span>${icon('arrow')}</span></a></li>`;
+        return `<li><a class="lc-evaluation-entry" data-evaluation-detail="${esc(record.id)}" href="${esc(href)}"><span class="lc-evaluation-mark">${icon('book')}</span><span class="lc-evaluation-copy"><strong>${esc(title)}</strong>${subParts.length?`<small>${esc(subParts.join(' · '))}</small>`:''}</span><span class="lc-entry-action"><span>${tx('查看明细','View details')}</span>${icon('arrow')}</span></a></li>`;
       }).join('')}</ul>`:'';
       const tiny=evaluations.filter(({config})=>config.searchConfig.model_size==='tiny');
       const primary=evaluations.filter(({config})=>config.searchConfig.model_size!=='tiny');
