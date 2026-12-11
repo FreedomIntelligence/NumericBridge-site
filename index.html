@@ -4374,8 +4374,9 @@ function upCurrentStatus(c) {
   if (c.status === "released") return "released";
   const live = upPublicRow(c)?.state;
   // A published merge cannot be undone; an older forge snapshot can lag it.
-  if (!live || (c.state === "merged" && live !== "merged")) return c.status;
-  return live;
+  const effective = (!live || (c.state === "merged" && live !== "merged")) ? c.status : live;
+  if (effective === "closed" && c.tracking_issue?.state === "open") return "issue_review";
+  return effective;
 }
 function upCurrentState(c) {
   const status = upCurrentStatus(c);
@@ -4387,7 +4388,7 @@ function upCounts() {
   return counts;
 }
 function upStatusLabel(status) {
-  return ({ released: tx("已发布", "Released"), merged: tx("已合并", "Merged"), closed: tx("已关闭", "Closed"), draft: tx("草稿", "Draft"), submitted: tx("已提交", "Submitted") })[status] || tx("审核中", "Open");
+  return ({ released: tx("已发布", "Released"), merged: tx("已合并", "Merged"), closed: tx("已关闭", "Closed"), draft: tx("草稿", "Draft"), submitted: tx("已提交", "Submitted"), issue_review: tx("Issue 审核中", "Issue triage") })[status] || tx("审核中", "Open");
 }
 function upBadge(c) {
   const status = upCurrentStatus(c);
@@ -4434,10 +4435,16 @@ if (typeof document !== "undefined") {
 function upTimeline(c) {
   const status = upCurrentStatus(c);
   const closed = status === "closed";
+  const issueReview = status === "issue_review";
   const merged = status === "merged" || status === "released";
   const released = c.status === "released";
   const md = d => d ? d.slice(5) : "—";
-  const steps = [
+  const steps = issueReview ? [
+    { label: tx("发现", "Found"), date: md(c.discovered_at), cls: c.discovered_at ? "done" : "" },
+    { label: tx("Issue 审核", "Issue triage"), date: c.tracking_issue?.number || "—", cls: "now" },
+    { label: tx("重开 PR", "Reopen PR"), date: tx("待确认", "Pending"), cls: "" },
+    { label: tx("发布", "Released"), date: tx("待版本", "Pending"), cls: "" },
+  ] : [
     { label: tx("发现", "Found"), date: md(c.discovered_at), cls: c.discovered_at ? "done" : "" },
     { label: tx("提交", "Submitted"), date: md(c.submitted_at), cls: c.submitted_at ? "done" : "" },
     closed
@@ -4445,7 +4452,8 @@ function upTimeline(c) {
       : { label: merged ? upStatusLabel("merged") : status === "draft" ? upStatusLabel("draft") : tx("审核中", "Review"), date: merged ? md(c.merged_at) : (c.state === "review" && c.observed_at ? tx(`核对 ${md(c.observed_at)}`, `seen ${md(c.observed_at)}`) : "—"), cls: merged ? "done" : "now" },
     { label: tx("发布", "Released"), date: released ? (c.release_tag || md(c.released_at)) : closed ? "—" : tx("待版本", "Pending"), cls: released ? "done" : "" },
   ];
-  return `<ol class="up-tl" aria-label="${tx("状态进度", "Status timeline")}">${steps.map((s, i) => `<li class="up-st ${s.cls}"${i === (status === "released" ? 3 : 2) ? ' aria-current="step"' : ""}><span class="up-st-dot" aria-hidden="true"></span>${esc(s.label)}<span class="up-st-d">${esc(s.date)}</span></li>`).join("")}</ol>`;
+  const currentIdx = status === "released" ? 3 : issueReview ? 1 : 2;
+  return `<ol class="up-tl" aria-label="${tx("状态进度", "Status timeline")}">${steps.map((s, i) => `<li class="up-st ${s.cls}"${i === currentIdx ? ' aria-current="step"' : ""}><span class="up-st-dot" aria-hidden="true"></span>${esc(s.label)}<span class="up-st-d">${esc(s.date)}</span></li>`).join("")}</ol>`;
 }
 function upMetricCardHtml(m, headline) {
   return `<div class="up-mcard">
@@ -4468,6 +4476,7 @@ function upCardHtml(c) {
       <div class="up-meta">
         <span class="up-proj">${esc(c.project)}</span>
         <a class="up-pr" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.number)} ↗</a>
+        ${c.tracking_issue?.url ? `<a class="up-pr" href="${esc(c.tracking_issue.url)}" target="_blank" rel="noopener">Issue ${esc(c.tracking_issue.number || "")} ↗</a>` : ""}
         <span data-up-badge>${upBadge(c)}</span>
         <span>${esc(UP_FORGE[c.forge] || c.forge)}</span>
         ${dateLabel ? `<span>${esc(dateLabel)}</span>` : ""}
@@ -4491,6 +4500,7 @@ function paintUpstreamDrawer(c) {
   byId("dwCrumb").textContent = `${c.project} · ${c.number} · ${UP_FORGE[c.forge] || c.forge}`;
   const evLinks = [
     `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(`${c.project} ${c.number}`)}<span>↗</span></a>`,
+    c.tracking_issue?.url ? `<a href="${esc(c.tracking_issue.url)}" target="_blank" rel="noopener">${tx("关联上游 Issue", "Linked upstream issue")} ${esc(c.tracking_issue.number || "")}<span>↗</span></a>` : "",
     c.case_id && c.comparison_id ? `<a href="#/report/${encodeURIComponent(c.case_id)}?comparison=${encodeURIComponent(c.comparison_id)}">${tx("关联实测报告", "Linked measured report")}<span>→</span></a>` : "",
     c.case_id ? `<a href="#/cases/${encodeURIComponent(c.case_id)}">${tx("关联案例", "Linked case")}<span>→</span></a>` : "",
     c.repair_id ? `<a href="#/repairs?id=${encodeURIComponent(c.repair_id)}">${tx("关联修复记录", "Linked repair record")}<span>→</span></a>` : "",
@@ -4502,6 +4512,7 @@ function paintUpstreamDrawer(c) {
     <p class="dw-sub">${esc(upLoc(c.summary))}</p>
     <div class="dw-sec"><h4>${tx("状态进度", "Status timeline")}${c.observed_at ? `<span>${tx(`核对至 ${c.observed_at}`, `Observed ${c.observed_at}`)}</span>` : ""}</h4>
       <div id="upDrawerTimeline">${upTimeline(c)}</div>
+      ${c.status_note ? `<p class="up-dw-note">${esc(upLoc(c.status_note))}</p>` : ""}
       ${upPublicKey(c) ? `<p class="up-dw-note">${tx("已发布记录：", "Published lifecycle: ")}${esc(upRecordedLifecycle(c))}</p><p class="up-dw-note up-public-status" id="upDrawerPublicStatus">${upPublicStatusHtml(c, true)}</p>` : ""}
       ${c.merge_commit ? `<p class="up-dw-note mono">commit ${esc(c.merge_commit)}</p>` : ""}
     </div>
