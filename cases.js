@@ -220,20 +220,33 @@
       (b.record.date||'').localeCompare(a.record.date||'')||a.record.id.localeCompare(b.record.id)||a.config.hardware.localeCompare(b.config.hardware))[0]||null;
   }
   function configurationIssues(index,filters) {
-    if (!filters.hardware||!(filters.model||filters.series)||!filters.library) return [];
+    const exactScope=Boolean(filters.hardware&&(filters.model||filters.series)&&filters.library);
     const found=new Map();
     for (const c of filterCases(index,{...filters,category:'',q:''}).filter(c=>c.category!=='workflow-benchmark')) {
       for (const entry of c.entries.filter(e=>e.kind==='issue')) {
         const issue=index.records.get(key(entry.kind,entry.id));
+        if (!issue||found.has(issue.id)) continue;
+        if (!exactScope&&issue.details.classification==='unconfirmed-hypothesis') continue;
         const documented=index.relations.links.filter(l=>l.relation==='documents'&&l.from.kind==='issue'&&l.from.id===issue.id&&l.to.kind==='repair').map(l=>l.to.id);
-        const config=c.configurations.find(config=>config.kind==='repair'&&documented.includes(config.recordId)&&configurationMatches(config,filters));
-        if (!config||found.has(issue.id)) continue;
-        const record=index.records.get(key('repair',config.recordId));
+        let config=documented.length
+          ? c.configurations.find(config=>config.kind==='repair'&&documented.includes(config.recordId)&&configurationMatches(config,filters))
+          : null;
+        if (!config&&!documented.length) {
+          config=c.configurations.find(config=>configurationMatches(config,filters));
+        }
+        if (!config) continue;
+        const record=index.records.get(key(config.kind,config.recordId))||null;
         const targets=index.relations.links.filter(l=>l.relation==='addresses'&&l.to.kind==='issue'&&l.to.id===issue.id&&l.from.kind==='candidate').map(l=>index.records.get(key('candidate',l.from.id))?.details.target.library).filter(Boolean);
-        found.set(issue.id,{issue,case:c,config,record,libraries:[...new Set(record.affected_library?[record.affected_library]:targets)]});
+        found.set(issue.id,{issue,case:c,config,record,libraries:[...new Set(record?.affected_library?[record.affected_library]:targets)]});
       }
     }
-    return [...found.values()].map(row=>({...row,resolution:issueResolution(index,row)}));
+    const statusRank={fixed:0,partial:1,unresolved:2,unconfirmed:3};
+    const classRank={'confirmed-defect':0,'numerical-discrepancy':1,'unconfirmed-hypothesis':2};
+    return [...found.values()].map(row=>({...row,resolution:issueResolution(index,row)})).sort((a,b)=>
+      (statusRank[a.resolution.status]??9)-(statusRank[b.resolution.status]??9)||
+      (classRank[a.issue.details.classification]??9)-(classRank[b.issue.details.classification]??9)||
+      (b.config.date||'').localeCompare(a.config.date||'')||
+      a.issue.id.localeCompare(b.issue.id));
   }
   function issueResolution(index, {issue,case:c,config,record}) {
     // Resolution belongs to this issue and runtime, never to the whole case.
@@ -246,7 +259,7 @@
     for(const entry of c.entries.filter(e=>e.kind==='candidate')) {
       const solution=index.records.get(key('candidate',entry.id)),d=solution.details;
       if(!linked('addresses','candidate',solution.id,'issue',issue.id)||d.evidence_level!=='runtime-tested-in-scope'||d.decision==='not-selected')continue;
-      const library=config.libraries.find(lib=>canonical(lib.name)===canonical(d.target.library)&&
+      const library=config?.libraries.find(lib=>canonical(lib.name)===canonical(d.target.library)&&
         (!d.target.version||d.target.version===lib.version)&&(!d.target.commit||d.target.commit===lib.commit));
       if(!library)continue;
       let support=config.searchConfig?.recommendations.find(r=>r.candidate_id===solution.id);
@@ -256,14 +269,28 @@
         if(result?.solution?.id===solution.id)support={verification_id:result.verification.id};
       }
       if(support)return {status:'fixed',solution,verification:index.records.get(key('verification',support.verification_id))};
-      const verification=c.entries.filter(e=>e.kind==='verification').map(e=>index.records.get(key('verification',e.id))).find(v=>
+      const verification=record&&config.kind==='repair'?c.entries.filter(e=>e.kind==='verification').map(e=>index.records.get(key('verification',e.id))).find(v=>
         v.details.outcome==='partial'&&linked('verifies','verification',v.id,'candidate',solution.id)&&
         v.details.sources.some(s=>s.kind==='repair'&&s.id===record.id&&['/validation/metrics','/validation/acceptance'].includes(s.pointer))&&
         links.some(l=>l.relation==='uses_workload'&&l.from.kind==='verification'&&l.from.id===v.id&&l.to.kind==='workload'&&
           index.records.get(key('workload',l.to.id))?.details.sources.some(s=>
             s.kind==='repair'&&s.id===record.id&&s.pointer==='/environment'||
-            s.file&&s.sha256&&v.details.sources.some(vs=>vs.file===s.file&&vs.sha256===s.sha256))));
+            s.file&&s.sha256&&v.details.sources.some(vs=>vs.file===s.file&&vs.sha256===s.sha256)))):null;
       if(verification)partial={status:'partial',solution,verification};
+    }
+    const searchCase=index.search?.cases?.find(sc=>sc.id===c.row.id);
+    if(searchCase?.solutions?.length){
+      const v5Match=searchCase.solutions.find(s=>
+        (s.issue_ids||[]).includes(issue.id)&&(
+          s.solution_type==='upgrade'||
+          s.verification_summary?.patched?.verdict==='pass'||
+          ((s.verification_summary?.metrics?.length||0)>0&&s.verification_summary?.patched?.verdict!=='fail')
+        )
+      );
+      if(v5Match){
+        const solution=index.records.get(key('candidate',v5Match.id))||{id:v5Match.id,details:{solution_type:v5Match.solution_type,target:v5Match.target||{}}};
+        return {status:'fixed',solution,verification:null,v5:v5Match};
+      }
     }
     // Partial checks establish neither complete resolution nor universal improvement.
     return partial||{status:'unresolved'};
@@ -272,7 +299,7 @@
     const issue=c.entries.some(e=>e.kind==='issue'&&e.id===issueId)?index.records.get(key('issue',issueId)):null;
     if(!issue)return null;
     const row=configurationIssues(index,filters).find(r=>r.issue.id===issueId&&r.case.row.id===c.row.id);
-    const resolution=row?.resolution||{status:issue.details.classification==='unconfirmed-hypothesis'?'unconfirmed':'unresolved'};
+    const resolution=row?.resolution||(c.configurations[0]?issueResolution(index,{issue,case:c,config:c.configurations[0],record:null}):{status:issue.details.classification==='unconfirmed-hypothesis'?'unconfirmed':'unresolved'});
     const solutions=c.entries.filter(e=>e.kind==='candidate'&&index.relations.links.some(l=>l.relation==='addresses'&&
       l.from.kind==='candidate'&&l.from.id===e.id&&l.to.kind==='issue'&&l.to.id===issueId)).map(e=>index.records.get(key('candidate',e.id)));
     const primary=resolution.status==='fixed'?resolution.solution:null;
@@ -527,7 +554,7 @@
       return `<span class="lc-verification${tone}">${icon?`<svg viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>`:''}${esc(verificationLabels[outcome]||outcome)}</span>`;
     };
     const resolutionBadge=r=>badge({fixed:tx('有实测方案','Tested fix'),partial:tx('部分验证','Partially verified'),unresolved:tx('待修复','Open'),unconfirmed:tx('待确认','Unconfirmed')}[r.status],`lc-resolution lc-resolution-${r.status}`);
-    const resolutionNote=r=>r.status==='fixed'?(['patch','backport'].includes(r.solution.details.solution_type)?tx('需本地补丁','Local patch required'):''):
+    const resolutionNote=r=>r.status==='fixed'?(['patch','backport'].includes(r.solution?.details?.solution_type)?tx('需本地补丁','Local patch required'):r.solution?.details?.solution_type==='upgrade'?tx('官方已修复 · 可升级','Fixed upstream · Upgrade'):''):
       '';
     const unique=values=>[...new Set(values.filter(v=>v!==null&&v!==undefined&&v!==''))].sort((a,b)=>String(a).localeCompare(String(b)));
     const catalogCases=index.cases.filter(c=>c.category!=='workflow-benchmark');
@@ -872,6 +899,16 @@
     }
     const metricNumber=new Intl.NumberFormat(options.lang==='en'?'en':'zh-CN',{maximumSignificantDigits:5});
     const formatMetric=n=>n!==0&&(Math.abs(n)<.001||Math.abs(n)>=1e6)?n.toExponential(3):metricNumber.format(n);
+    const metricAcronyms={rope:'RoPE',fsdp2:'FSDP2',fsdp:'FSDP',bf16:'BF16',fp16:'FP16',fp32:'FP32',fp8:'FP8',int8:'INT8',gpu:'GPU',npu:'NPU',cpu:'CPU',http:'HTTP',api:'API',nan:'NaN',lora:'LoRA',kl:'KL',rmsnorm:'RMSNorm',dtensor:'DTensor',vllm:'vLLM',tp:'TP',pp:'PP',dp:'DP',moe:'MoE',sft:'SFT',rl:'RL',grpo:'GRPO'};
+    const formatMetricLabel=raw=>{
+      const s=String(raw||'').trim();
+      if(!s||/\s/.test(s)||/[^\x00-\x7f]/.test(s))return s;
+      return s.split(/[-_]+/).filter(Boolean).map((w,i)=>{
+        const low=w.toLowerCase();
+        if(metricAcronyms[low])return metricAcronyms[low];
+        return i===0?w[0].toUpperCase()+w.slice(1):w;
+      }).join(' ');
+    };
     function renderMetric({label,unit,before,after,peers=[]}) {
       const values=[before,after,...peers];
       const magnitude=Math.max(...values.map(Math.abs))||1;
@@ -883,7 +920,7 @@
         const end=position(n),span=Math.abs(end-origin);
         return `<div class="lc-metric-point lc-metric-${phase}"><span>${text}</span><strong>${formatMetric(n)}</strong><span class="lc-metric-track" aria-hidden="true" style="--zero:${origin}%;--start:${Math.min(origin,end)}%;--span:${span}%"><i></i></span></div>`;
       };
-      return `<figure class="lc-metric"><figcaption>${esc(label)}${unit?` <small>${esc(unit)}</small>`:''}</figcaption>${point(before,'before',tx('基线','Baseline'))}${point(after,'after',tx('本方案','This option'))}</figure>`;
+      return `<figure class="lc-metric"><figcaption>${esc(formatMetricLabel(label))}${unit?` <small>${esc(unit)}</small>`:''}</figcaption>${point(before,'before',tx('基线','Baseline'))}${point(after,'after',tx('本方案','This option'))}</figure>`;
     }
     function showCase(c,issueId='',solutionId='') {
       if(!c) {detail.innerHTML=`<div class="lc-empty"><h2>${tx('没有匹配案例','No matching cases')}</h2><p>${tx('调整筛选条件，或切换分类查看其他记录。','Adjust the filters or select another category.')}</p></div>`;return;}
@@ -974,11 +1011,13 @@
         const v5Measurements=v5Ver?.metrics?.length?[{
           label:[v5Ver.scope,v5Ver.execution==='native'?tx('原生复验','Native verification'):v5Ver.execution==='offline'?tx('离线回归','Offline regression'):''].filter(Boolean).join(' · '),
           metrics:v5Ver.metrics.map(m=>({label:m.id,unit:m.unit,before:m.before,after:m.after,peers:[]})),
-          verdictNote:[v5Ver.baseline?.summary?`${tx('修复前：','Before: ')}${v5Ver.baseline.summary}`:'',
-            v5Ver.patched?.summary?`${tx('修复后：','After: ')}${v5Ver.patched.summary}`:''].filter(Boolean).join(' → ')
+          verdictRows:[
+            v5Ver.baseline?.summary?{cls:'before',label:tx('修复前','Before'),text:v5Ver.baseline.summary}:null,
+            v5Ver.patched?.summary?{cls:'after',label:tx('修复后','After'),text:v5Ver.patched.summary}:null,
+          ].filter(Boolean)
         }]:[];
         const measurements=[...matched,...effects.filter(e=>e.solution.id===solution.id&&!replaced.has(e.verification.id)).map(({record,metrics})=>({metrics,label:environmentLabel(c.configurations.find(config=>config.kind==='repair'&&config.recordId===record.id))})),...v5Measurements];
-        const results=measurements.map(({label,metrics,verdictNote})=>`<div class="lc-solution-measurements">${label?`<p>${esc(label)}</p>`:''}${verdictNote?`<p class="lc-v5-verdict">${esc(verdictNote)}</p>`:''}<div class="lc-metrics">${metrics.map(renderMetric).join('')}</div></div>`).join('');
+        const results=measurements.map(({label,metrics,verdictRows})=>`<div class="lc-solution-measurements">${label?`<p>${esc(label)}</p>`:''}${verdictRows?.length?`<div class="lc-v5-verdict">${verdictRows.map(v=>`<div class="lc-v5-verdict-row"><i class="lc-v5-dot ${v.cls}" aria-hidden="true"></i><b>${esc(v.label)}</b><span>${esc(v.text)}</span></div>`).join('')}</div>`:''}<div class="lc-metrics">${metrics.map(renderMetric).join('')}</div></div>`).join('');
         const status=checks.some(v=>failedVerifications.has(v.id))?tx('部分实测结果暂不可用','Some measured results are unavailable'):
           !results?(checks.length&&pending?tx('正在读取结果…','Loading results…'):
             outcomes.has('not-runtime-tested')?verificationLabels['not-runtime-tested']:tx('暂无实测指标','No measured metrics available')):'';
@@ -1015,14 +1054,24 @@
       const summaries=!solutionRows.length&&!issues.length?[...new Set(comparisons.map(({record})=>description('comparison',record).summary||record.summary).filter(text=>text&&text!==copy.summary))]:[];
       const comparisonLinks=comparisons.map(({record})=>`<li><a class="lc-entry-action" href="${esc(reportLink(c,'comparison',record.id,reportFilters))}">${esc(description('comparison',record).title)} ${icon('arrow')}</a></li>`).join('');
       const result=summaries.length||comparisonLinks?`<section class="lc-section"><h3>${tx('评测结果','Evaluation results')}</h3>${summaries.map(text=>`<p>${esc(text)}</p>`).join('')}${comparisonLinks?`<ul class="lc-report-links">${comparisonLinks}</ul>`:''}</section>`:'';
+      const issueFactsHtml=(searchIss,omitObserved='')=>{
+        if(!searchIss)return '';
+        const rows=[
+          searchIss.trigger?[tx('触发条件','Trigger'),searchIss.trigger]:null,
+          searchIss.observed&&searchIss.observed!==omitObserved?[tx('实测现象','Observed'),searchIss.observed]:null,
+          searchIss.expected?[tx('预期行为','Expected'),searchIss.expected]:null,
+        ].filter(Boolean);
+        return rows.length?`<dl class="lc-issue-facts">${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`:'';
+      };
+      const focusedFacts=focused?issueFactsHtml(searchIssuesById.get(focused.issue.id),copy.summary):'';
       const issueSection=issues.length?`<section class="lc-section"><h3><span>${tx('问题','Issues')}</span></h3>${issues.map(issue=>{
         const text=description('issue',issue),r=resolutionRows.find(row=>row.issue.id===issue.id);
         const searchIss=searchIssuesById.get(issue.id);
         const summary=text.summary||searchIss?.observed||'';
-        return `<div class="lc-issue">${r?resolutionBadge(r.resolution):''}<h4>${esc(text.title)}</h4>${summary?`<p>${esc(summary)}</p>`:''}</div>`;
+        return `<div class="lc-issue">${r?resolutionBadge(r.resolution):''}<h4>${esc(text.title)}</h4>${summary?`<p>${esc(summary)}</p>`:''}${issueFactsHtml(searchIss,summary)}</div>`;
       }).join('')}</section>`:'';
       const thanks=()=>acknowledgments.filter(row=>row.case_id===c.row.id&&['nickname','github'].includes(row.mode)).map(row=>`<p class="lc-detail-scope">${tx('感谢','Thanks to')} ${creditName(row)}${tx('：',': ')}${esc(row.contribution[options.lang==='en'?'en':'zh'])}</p>`).join('');
-      detail.innerHTML=`<header class="lc-detail-head"><h2 id="lc-case-title" tabindex="-1">${esc(copy.title)}</h2>${focused?resolutionBadge(focused.resolution):''}</header>${copy.summary?`<p class="lc-detail-scope">${esc(copy.summary)}</p>`:''}${thanks()}${issueSection}${solutionSection}${result}${configurations||request}`;
+      detail.innerHTML=`<header class="lc-detail-head"><h2 id="lc-case-title" tabindex="-1">${esc(copy.title)}</h2>${focused?resolutionBadge(focused.resolution):''}</header>${copy.summary?`<p class="lc-detail-scope">${esc(copy.summary)}</p>`:''}${focusedFacts}${thanks()}${issueSection}${solutionSection}${result}${configurations||request}`;
       const creditAnchor=copy.summary?detail.firstElementChild.nextElementSibling:detail.firstElementChild;
       refreshCredits=()=>{if(dialog.open&&location.hash===detailHash&&creditAnchor.isConnected)creditAnchor.insertAdjacentHTML('afterend',thanks());};
       const body=detail.querySelector('#lc-solution-result');
@@ -1191,14 +1240,22 @@
         };
       }
       // A shared issue URL should select the page containing that issue.
-      const linkedIssuePage=!syncURL&&requestedIssue?issues.findIndex(({issue})=>issue.id===requestedIssue):-1;
-      if(linkedIssuePage>=0)issuePage=linkedIssuePage;
-      issuePage=Math.max(0,Math.min(issuePage,issues.length-1));
-      list.innerHTML=issues.slice(issuePage,issuePage+1).map(({issue,case:c,config,libraries,resolution})=>{
-        const versions=libraries.map(name=>{const lib=config.libraries.find(lib=>lib.name===name);return [name,lib&&libraryVersion(lib)].filter(Boolean).join(' ');});
+      const issuesPerPage=5;
+      const issuePageCount=Math.max(1,Math.ceil(issues.length/issuesPerPage));
+      const linkedIssueIdx=!syncURL&&requestedIssue?issues.findIndex(({issue})=>issue.id===requestedIssue):-1;
+      if(linkedIssueIdx>=0)issuePage=Math.floor(linkedIssueIdx/issuesPerPage);
+      issuePage=Math.max(0,Math.min(issuePage,issuePageCount-1));
+      const issueStart=issuePage*issuesPerPage;
+      list.innerHTML=issues.slice(issueStart,issueStart+issuesPerPage).map(({issue,case:c,config,libraries,resolution})=>{
+        const versions=libraries.map(name=>{
+          const lib=config.libraries.find(lib=>lib.name===name||canonical('library',lib.name)===canonical('library',name));
+          const displayName=lib?.name||name.split('/').at(-1);
+          return [displayName,lib&&libraryVersion(lib)].filter(Boolean).join(' ');
+        });
         const text=description('issue',issue);
         const note=resolutionNote(resolution);
-        const meta=[config.model,...(versions.length?versions:[state.library]),note].filter(Boolean).map(esc).join(' · ');
+        const hwHint=!state.hardware&&config.hardware?cleanHardware(config.hardware).replace(/^\s*\d+\s*(?:×\s*|x\s+|张\s*|块\s*|卡\s+)/i,'').trim():'';
+        const meta=[config.model,hwHint,...(versions.length?versions:[state.library]),note].filter(Boolean).map(esc).join(' · ');
         return `<button class="lc-problem" type="button" data-case="${esc(c.row.id)}" data-issue="${esc(issue.id)}" aria-haspopup="dialog" aria-expanded="false"><strong>${esc(text.title)}</strong><span class="lc-problem-meta">${meta}</span>${resolutionBadge(resolution)}<span class="lc-row-arrow" title="${tx('查看详情','View details')}">${icon('arrow')}</span></button>`;
       }).join('');
       const issueBody=list.parentElement;
@@ -1207,13 +1264,13 @@
       const related=issueBody.parentElement;
       const relatedHeading=related.querySelector('h2');
       if(relatedHeading)relatedHeading.innerHTML=`${tx('相关问题','Related issues')} <span class="lc-count">${issues.length}</span>`;
-      related.classList.toggle('lc-issue-paged',issues.length>1);
+      related.classList.toggle('lc-issue-paged',issuePageCount>1);
       related.querySelector('[data-issue-pages]')?.remove();
-      if(issues.length>1){
+      if(issuePageCount>1){
         related.insertAdjacentHTML('beforeend',`<nav class="lc-pagination lc-issue-pagination" data-issue-pages aria-label="${tx('相关问题分页','Related issue pages')}">
           <button class="btn sm" type="button" data-issue-page="prev" ${issuePage===0?'disabled':''}>${tx('上一页','Previous')}</button>
-          <span role="status" tabindex="-1">${tx(`第 ${issuePage+1} / ${issues.length} 页`,`Page ${issuePage+1} of ${issues.length}`)}</span>
-          <button class="btn sm" type="button" data-issue-page="next" ${issuePage===issues.length-1?'disabled':''}>${tx('下一页','Next')}</button></nav>`);
+          <span role="status" tabindex="-1">${tx(`第 ${issuePage+1} / ${issuePageCount} 页`,`Page ${issuePage+1} of ${issuePageCount}`)}</span>
+          <button class="btn sm" type="button" data-issue-page="next" ${issuePage===issuePageCount-1?'disabled':''}>${tx('下一页','Next')}</button></nav>`);
         related.querySelectorAll('[data-issue-page]').forEach(button=>button.onclick=()=>{
           const direction=button.dataset.issuePage;
           issuePage+=direction==='next'?1:-1;

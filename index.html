@@ -1227,38 +1227,48 @@ a.dp-side:hover{border-color:var(--ink)}
 
 /* ---------- upstream contributions ---------- */
 .up-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:22px}
+.up-head-sync{display:inline-flex;align-items:center;gap:6px}
+.up-live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--t0);flex:none}
+.up-live-dot.stale{background:var(--t2)}
 .up-cards{display:grid;gap:12px}
-.up-card{display:grid;grid-template-columns:minmax(0,1fr) 232px 24px;gap:14px 20px;padding:16px 20px;border-radius:8px;align-items:center;cursor:pointer;transition:border-color .15s,background .15s}
-.up-card:hover{border-color:var(--ink)}
+.up-card{display:grid;grid-template-columns:minmax(0,1fr) 236px 22px;gap:14px 20px;padding:17px 20px;border-radius:10px;align-items:center;cursor:pointer;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}
+.up-card:hover{border-color:color-mix(in srgb,var(--ink) 45%,var(--line));box-shadow:0 3px 12px color-mix(in srgb,var(--ink) 6%,transparent)}
 .up-card.active{border-color:var(--red);background:var(--red-soft)}
 .up-card:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .up-main{min-width:0;display:flex;flex-direction:column}
-.up-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:11.5px/1.5 var(--mono);color:var(--muted)}
+.up-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 9px;font:11.5px/1.5 var(--mono);color:var(--muted)}
 .up-proj{font-weight:600;color:var(--ink)}
 .up-pr{color:var(--red);border-bottom:1px solid var(--red-line)}
 .up-pr:hover{border-color:var(--red)}
-.up-public-status{color:var(--muted);font-size:11.5px;line-height:1.5}
-.up-meta .up-public-status{flex-basis:100%}
-.up-public-status .up-stale{color:var(--t2);font-weight:600}
+.up-meta-sep{color:var(--faint)}
+.up-public-status{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--muted);font-size:11.5px;line-height:1.45}
+.up-public-status:empty{display:none}
+.up-ci{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;font:500 10.5px/1.55 var(--mono);font-style:normal;border:1px solid var(--line);background:var(--wash);color:var(--muted);white-space:nowrap}
+.up-ci.ok{color:var(--t0);border-color:color-mix(in srgb,var(--t0) 35%,transparent);background:color-mix(in srgb,var(--t0) 9%,var(--paper))}
+.up-ci.pending{color:var(--t2);border-color:color-mix(in srgb,var(--t2) 38%,transparent);background:color-mix(in srgb,var(--t2) 10%,var(--paper))}
+.up-ci.fail{color:var(--t3,var(--red));border-color:color-mix(in srgb,var(--t3,var(--red)) 38%,transparent);background:color-mix(in srgb,var(--t3,var(--red)) 9%,var(--paper))}
+.up-ci.up-stale{color:var(--t2);border-color:color-mix(in srgb,var(--t2) 45%,transparent);background:color-mix(in srgb,var(--t2) 12%,var(--paper));font-weight:600}
+.up-card .badge,.dw-repair-top .badge{background:color-mix(in srgb,currentColor 7%,var(--paper))}
 .up-card .badge i,.dw-repair-top .badge i{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
-.up-title{margin:7px 0 0;font-size:17px;font-weight:600;line-height:1.38;letter-spacing:-.015em;overflow-wrap:anywhere}
+.up-title{margin:8px 0 0;font-size:16.5px;font-weight:600;line-height:1.4;letter-spacing:-.012em;overflow-wrap:anywhere}
+.up-card-note{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--muted);padding-left:9px;border-left:2px solid var(--line);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .up-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
-.up-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border:1px solid var(--hair);border-radius:4px;background:var(--wash);font:11px/1.45 var(--mono);color:var(--muted)}
+.up-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border:1px solid var(--hair);border-radius:5px;background:var(--wash);font:11px/1.45 var(--mono);color:var(--muted)}
 .up-tag-acc{color:var(--p-acc)}
 .up-tag-gpu{color:var(--p-gpu)}
 .up-aside{min-width:0}
-.up-mcard{border:1px solid var(--hair);border-radius:6px;background:var(--wash);padding:10px 13px}
-.up-ml{font-size:11.5px;color:var(--muted)}
-.up-mv{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 7px;margin-top:3px;font:500 14.5px/1.35 var(--mono);font-variant-numeric:tabular-nums}
+.up-mcard{border:1px solid var(--hair);border-radius:8px;background:var(--wash);padding:11px 13px}
+.up-ml{font-size:11.5px;color:var(--muted);line-height:1.35}
+.up-mv{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 6px;margin-top:4px;font:500 14.5px/1.35 var(--mono);font-variant-numeric:tabular-nums}
 .up-mv .b{color:var(--ink)}
 .up-mv .ar{color:var(--faint)}
 .up-mv .a{color:var(--red);font-weight:600}
-.up-drop{margin-top:4px;font:600 22px/1.1 var(--display);letter-spacing:-.02em;color:var(--red);font-variant-numeric:tabular-nums}
+.up-drop{margin-top:4px;font:600 20px/1.15 var(--display);letter-spacing:-.02em;color:var(--red);font-variant-numeric:tabular-nums}
 .up-peek{display:grid;place-items:center;color:var(--muted);transition:color .15s,transform .15s}
 .up-peek svg{width:16px;height:16px}
 .up-card:hover .up-peek{color:var(--red);transform:translateX(2px)}
-.up-tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px;padding:10px 0 4px;position:relative}
-.up-tl::before{content:"";position:absolute;left:12.5%;right:12.5%;top:16px;height:1px;background:var(--line)}
+.up-tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px;padding:12px 0 4px;position:relative}
+.up-tl::before{content:"";position:absolute;left:12.5%;right:12.5%;top:18px;height:1px;background:var(--line)}
 .up-st{position:relative;text-align:center;font-size:11.5px;line-height:1.35;color:var(--faint)}
 .up-st-dot{display:block;width:12px;height:12px;border-radius:50%;margin:0 auto 5px;background:var(--paper);border:2px solid var(--line);position:relative;z-index:1}
 .up-st.done{color:var(--ink)}
@@ -1268,9 +1278,17 @@ a.dp-side:hover{border-color:var(--ink)}
 .up-st.closed{color:var(--muted)}
 .up-st.closed .up-st-dot{background:var(--muted);border-color:var(--muted)}
 .up-st-d{display:block;margin-top:2px;font:10.5px/1.3 var(--mono);color:var(--faint)}
+.up-note-box{margin-top:12px;padding:10px 13px;border-radius:7px;border:1px solid var(--hair);border-left:3px solid var(--t2);background:var(--wash);font-size:12.5px;line-height:1.65;color:var(--ink)}
+.up-sync-box{margin-top:12px;padding:10px 13px;border:1px solid var(--hair);border-radius:8px;background:var(--wash);display:flex;flex-direction:column;gap:6px}
+.up-sync-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:11.5px}
+.up-sync-forge{display:inline-flex;align-items:center;gap:6px;font:600 11.5px/1.4 var(--mono);color:var(--ink)}
+.up-sync-chip{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;border:1px solid var(--line);background:var(--paper);font:10.5px/1.55 var(--mono);color:var(--muted)}
+.up-sync-times{font:11px/1.5 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.up-sync-muted{font-size:11.5px;color:var(--muted)}
 .up-dw-metrics{display:grid;gap:8px;margin-top:10px}
 .up-dw-note{margin-top:10px;font-size:12.5px;line-height:1.7;color:var(--muted)}
-.up-vempty{border:1px dashed var(--line);border-radius:6px;padding:14px 12px;font-size:12px;color:var(--faint);text-align:center}
+.up-dw-pub{font:11px/1.5 var(--mono);color:var(--faint);margin-top:8px}
+.up-vempty{border:1px dashed var(--line);border-radius:8px;padding:13px 12px;font-size:12px;color:var(--faint);text-align:center;background:color-mix(in srgb,var(--wash) 55%,transparent)}
 .up-foot-note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:20px}
 .up-foot-note .link{font-size:inherit;gap:4px}
 @media(max-width:860px){
@@ -4383,7 +4401,7 @@ function upCurrentStatus(c) {
     return "closed";
   }
   if (effective === "open") {
-    if (row?.checks === "failing" || c.lifecycle_phase === "changes_requested") return "changes_requested";
+    if (c.lifecycle_phase === "changes_requested") return "changes_requested";
     if (c.lifecycle_phase === "approved") return "approved";
     if (c.lifecycle_phase === "in_discussion") return "in_discussion";
   }
@@ -4422,22 +4440,44 @@ function upBadge(c) {
     : ["closed", "closed_superseded"].includes(status) ? "" : " warn";
   return `<span class="badge${tone}"><i></i>${upStatusLabel(status === "submitted" ? "open" : status)}</span>`;
 }
-function upPublicTime(ms) {
+function upPublicTime(ms, compact = true) {
   const iso = new Date(ms).toISOString();
-  return '<time datetime="' + iso + '">' + iso.slice(0, 16).replace("T", " ") + ' UTC</time>';
+  const text = (compact ? iso.slice(5, 16) : iso.slice(0, 16)).replace("T", " ") + " UTC";
+  return '<time datetime="' + iso + '" title="' + iso.slice(0, 16).replace("T", " ") + ' UTC">' + text + '</time>';
+}
+function upCheckChip(checks, title = "") {
+  const map = {
+    passing: ["ok", "✓ " + tx("CI 通过", "CI passing")],
+    pending: ["pending", "● " + tx("CI 运行中", "CI pending")],
+    failing: ["fail", "! " + tx("检查待关注", "Checks failing")],
+  };
+  const item = map[checks];
+  if (!item) return "";
+  return '<b class="up-ci ' + item[0] + '"' + (title ? ' title="' + esc(title) + '"' : "") + '>' + item[1] + '</b>';
 }
 function upPublicStatusHtml(c, detail = false) {
   const key = upPublicKey(c);
   if (!key) return "";
   const row = upPublicRow(c);
-  if (!row) return tx("仅显示已发布记录", "Showing published status only");
+  if (!row) return detail ? '<span class="up-sync-muted">' + tx("暂未获取到实时状态，当前显示已发布记录", "Live status unavailable · showing published record") + '</span>' : "";
   const states = { open: tx("开放", "Open"), draft: tx("草稿", "Draft"), merged: tx("已合并", "Merged"), closed: tx("已关闭", "Closed") };
-  const checks = { passing: tx("检查通过", "Checks passing"), failing: tx("检查未通过", "Checks failing"), pending: tx("检查待定", "Checks pending"), unknown: tx("检查未知", "Checks unknown") };
+  const checksText = { passing: tx("CI 通过", "CI passing"), failing: tx("检查待关注", "Checks failing"), pending: tx("CI 运行中", "CI pending"), unknown: "" };
   const stale = upPublicStatus.isStale(upSnapshot, row);
-  const freshness = stale ? '<strong class="up-stale">' + tx("已过期", "Stale") + '</strong>' : tx("新鲜", "Fresh");
-  const parts = [UP_FORGE[c.forge] + " " + tx("快照", "snapshot"), states[row.state], checks[row.checks], freshness, tx("获取于 ", "Fetched ") + upPublicTime(row.fetchedAt)];
-  if (detail) parts.push(tx("PR 更新于 ", "PR updated ") + upPublicTime(row.updatedAt), tx("快照刷新于 ", "Snapshot refreshed ") + upPublicTime(upSnapshot.refreshedAt));
-  return parts.join(" · ");
+  const forge = UP_FORGE[c.forge] || c.forge;
+  const fullStamp = ms => new Date(ms).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  if (!detail) {
+    const tip = [forge + " " + tx("实时同步", "live"), states[row.state], checksText[row.checks], stale ? tx("同步延迟", "Stale") : "", tx("PR 更新 ", "PR updated ") + fullStamp(row.updatedAt), tx("同步于 ", "Synced ") + fullStamp(row.fetchedAt)].filter(Boolean).join(" · ");
+    const pills = [upCheckChip(row.checks, tip), stale ? '<strong class="up-ci up-stale" title="' + esc(tip) + '">' + tx("同步延迟", "Stale") + '</strong>' : ""].filter(Boolean);
+    return pills.join("");
+  }
+  const head = [
+    '<span class="up-sync-forge"><i class="up-live-dot' + (stale ? " stale" : "") + '" aria-hidden="true"></i>' + esc(forge) + " " + tx("实时同步", "live") + '</span>',
+    '<span class="up-sync-chip">' + esc(states[row.state]) + '</span>',
+    upCheckChip(row.checks),
+    stale ? '<strong class="up-ci up-stale">' + tx("同步延迟", "Stale") + '</strong>' : "",
+  ].filter(Boolean).join("");
+  const times = tx("PR 更新 ", "PR updated ") + upPublicTime(row.updatedAt) + " · " + tx("同步于 ", "Synced ") + upPublicTime(row.fetchedAt);
+  return '<div class="up-sync-head">' + head + '</div><div class="up-sync-times">' + times + '</div>';
 }
 function loadUpPublicStatus() {
   if (!upPublicStatus || upSnapshotRequested || Date.now() - upSnapshotAttempt < 60000) return;
@@ -4499,16 +4539,32 @@ function upTimeline(c) {
   const currentIdx = (status === "released" || retained || superseded) ? 3 : issueReview ? 1 : 2;
   return `<ol class="up-tl" aria-label="${tx("状态进度", "Status timeline")}">${steps.map((s, i) => `<li class="up-st ${s.cls}"${i === currentIdx ? ' aria-current="step"' : ""}><span class="up-st-dot" aria-hidden="true"></span>${esc(s.label)}<span class="up-st-d">${esc(s.date)}</span></li>`).join("")}</ol>`;
 }
+function upFmtVal(v) {
+  if (v == null) return "";
+  const s = String(v).trim();
+  if (!/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(s) || (!s.includes(".") && !/[eE]/.test(s))) return s;
+  const n = Number(s);
+  if (!Number.isFinite(n)) return s;
+  if (n === 0) return "0";
+  const a = Math.abs(n);
+  if (a < 1e-3 || a >= 1e6) return n.toExponential(2).replace(/\.?0+e/, "e").replace("e+", "e");
+  return String(Number(n.toPrecision(3)));
+}
 function upMetricCardHtml(m, headline) {
+  const bRaw = m.before != null ? String(m.before).trim() : "", aRaw = m.after != null ? String(m.after).trim() : "";
+  const bFmt = upFmtVal(m.before), aFmt = upFmtVal(m.after);
+  const redundantDelta = m.delta && (m.delta === `${bRaw} → ${aRaw}` || m.delta === `${bFmt} → ${aFmt}`);
+  const showDelta = m.delta && !redundantDelta;
   return `<div class="up-mcard">
     <div class="up-ml">${esc(upLoc(m.label))}</div>
-    <div class="up-mv">${m.before != null ? `<span class="b">${esc(m.before)}</span><span class="ar" aria-hidden="true">→</span>` : ""}<span class="a">${esc(m.after)}</span>${!headline && m.delta ? `<span class="ar" aria-hidden="true">·</span><span class="a">${esc(m.delta)}</span>` : ""}</div>
-    ${headline && m.delta ? `<div class="up-drop">${esc(m.delta)}</div>` : ""}
+    <div class="up-mv">${m.before != null ? `<span class="b"${bFmt !== bRaw ? ` title="${esc(bRaw)}"` : ""}>${esc(bFmt)}</span><span class="ar" aria-hidden="true">→</span>` : ""}<span class="a"${aFmt !== aRaw ? ` title="${esc(aRaw)}"` : ""}>${esc(aFmt)}</span>${!headline && showDelta ? `<span class="ar" aria-hidden="true">·</span><span class="a">${esc(m.delta)}</span>` : ""}</div>
+    ${headline && showDelta ? `<div class="up-drop">${esc(m.delta)}</div>` : ""}
   </div>`;
 }
 function upCardHtml(c) {
   const lead = c.verification?.metrics?.[0] || null;
   const dateLabel = c.merged_at ? tx(`合并 ${c.merged_at}`, `merged ${c.merged_at}`) : (c.submitted_at || "");
+  const noteText = c.status_note ? upLoc(c.status_note) : "";
   const tags = [
     ...(c.hardware || []).map(hw => `<span class="up-tag up-tag-${famOf(hw)}">${esc(platDisp(hw))}</span>`),
     c.task ? `<span class="up-tag">${esc(TASK[c.task] || c.task)}</span>` : "",
@@ -4522,11 +4578,12 @@ function upCardHtml(c) {
         <a class="up-pr" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.number)} ↗</a>
         ${c.tracking_issue?.url ? `<a class="up-pr" href="${esc(c.tracking_issue.url)}" target="_blank" rel="noopener">Issue ${esc(c.tracking_issue.number || "")} ↗</a>` : ""}
         <span data-up-badge>${upBadge(c)}</span>
+        ${upPublicKey(c) ? `<span class="up-public-status" data-up-public-status>${upPublicStatusHtml(c)}</span>` : ""}
         <span>${esc(UP_FORGE[c.forge] || c.forge)}</span>
         ${dateLabel ? `<span>${esc(dateLabel)}</span>` : ""}
-        ${upPublicKey(c) ? `<span class="up-public-status" data-up-public-status>${upPublicStatusHtml(c)}</span>` : ""}
       </div>
       <h3 class="up-title">${esc(upLoc(c.title))}</h3>
+      ${noteText ? `<p class="up-card-note" title="${esc(noteText)}">${esc(noteText)}</p>` : ""}
       ${tags ? `<div class="up-tags">${tags}</div>` : ""}
     </div>
     <div class="up-aside">${lead ? upMetricCardHtml(lead, true) : `<div class="up-vempty">${tx("暂无公开验证结果", "No public verification result")}</div>`}</div>
@@ -4556,8 +4613,8 @@ function paintUpstreamDrawer(c) {
     <p class="dw-sub">${esc(upLoc(c.summary))}</p>
     <div class="dw-sec"><h4>${tx("状态进度", "Status timeline")}${c.observed_at ? `<span>${tx(`核对至 ${c.observed_at}`, `Observed ${c.observed_at}`)}</span>` : ""}</h4>
       <div id="upDrawerTimeline">${upTimeline(c)}</div>
-      ${c.status_note ? `<p class="up-dw-note">${esc(upLoc(c.status_note))}</p>` : ""}
-      ${upPublicKey(c) ? `<p class="up-dw-note">${tx("已发布记录：", "Published lifecycle: ")}${esc(upRecordedLifecycle(c))}</p><p class="up-dw-note up-public-status" id="upDrawerPublicStatus">${upPublicStatusHtml(c, true)}</p>` : ""}
+      ${c.status_note ? `<div class="up-note-box">${esc(upLoc(c.status_note))}</div>` : ""}
+      ${upPublicKey(c) ? `<div class="up-sync-box up-public-status" id="upDrawerPublicStatus">${upPublicStatusHtml(c, true)}</div><p class="up-dw-pub">${tx("已发布记录：", "Published lifecycle: ")}${esc(upRecordedLifecycle(c))}</p>` : ""}
       ${c.merge_commit ? `<p class="up-dw-note mono">commit ${esc(c.merge_commit)}</p>` : ""}
     </div>
     ${ver && (ver.metrics || []).length ? `<div class="dw-sec"><h4>${tx("复验结果", "Verification")}</h4>
@@ -4616,6 +4673,14 @@ function paintUpstream(writeURL = true) {
     $(".n", b).textContent = fmtInt(counts[s || "total"]);
   });
   if (byId("uTotalStat")) byId("uTotalStat").textContent = fmtInt(counts.total);
+  if (byId("uSyncStamp")) {
+    if (upSnapshot?.refreshedAt) {
+      const stale = Date.now() - upSnapshot.refreshedAt > 15 * 60 * 1000;
+      byId("uSyncStamp").innerHTML = `<i class="up-live-dot${stale ? " stale" : ""}" aria-hidden="true"></i>${stale ? tx("状态同步延迟", "Sync stale") : tx("状态已同步", "Live synced")} ${upPublicTime(upSnapshot.refreshedAt)} · ${tx("点击卡片查看详情", "Click a card to inspect")}`;
+    } else if (UPSTREAM.updated_at) {
+      byId("uSyncStamp").textContent = tx(`核对至 ${UPSTREAM.updated_at} · 点击卡片查看详情`, `Observed ${UPSTREAM.updated_at} · Click a card to inspect`);
+    }
+  }
   byId("uMergedStat").textContent = fmtInt(counts.merged);
   byId("uReviewStat").textContent = fmtInt(counts.review);
   byId("uMergedStat").classList.toggle("muted", !counts.merged);
@@ -4693,7 +4758,7 @@ RENDER.upstream = function renderUpstream(h) {
         <div class="cmp-filter"><h2 id="uProjLabel">${ico("layers")}${tx("上游项目", "Project")}</h2><div class="pills" id="uProj" role="group" aria-labelledby="uProjLabel"><button class="pill" type="button" data-up="" aria-pressed="false">${tx("全部", "All")}<span class="n">${fmtInt(c.total)}</span></button>${UPSTREAM.projects.map(p => `<button class="pill" type="button" data-up="${esc(p)}" aria-pressed="false">${esc(p)}<span class="n">${fmtInt(projCounts[p])}</span></button>`).join("")}</div></div>
       </div>
       <section aria-labelledby="uSubmittedTitle">
-        <header class="cmp-results-head"><h2 id="uSubmittedTitle">${tx("已提交 PR", "Submitted PRs")}</h2>${UPSTREAM.updated_at ? `<span class="mono-note">${tx(`核对至 ${UPSTREAM.updated_at} · 点击卡片查看详情`, `Observed ${UPSTREAM.updated_at} · Click a card to inspect`)}</span>` : ""}</header>
+        <header class="cmp-results-head"><h2 id="uSubmittedTitle">${tx("已提交 PR", "Submitted PRs")}</h2><span class="mono-note up-head-sync" id="uSyncStamp">${UPSTREAM.updated_at ? tx(`核对至 ${UPSTREAM.updated_at} · 点击卡片查看详情`, `Observed ${UPSTREAM.updated_at} · Click a card to inspect`) : ""}</span></header>
         <div class="up-cards" id="uCards"></div>
       </section>
       <div class="up-foot-note">

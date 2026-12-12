@@ -116,3 +116,38 @@ test('search retains v5 case-scoped issues, ranks verified solutions first, and 
   const diffRes = Search.search(idx, { hardware: 'Ascend 910C', model: 'H3', library: 'diffusers', task: 'diffusion' });
   assert.equal(diffRes.normalized_request.task, 'diffusion');
 });
+
+test('cases configurationIssues exposes v5 comparison-backed issues on partial filters and marks passing v5 fixes as fixed', () => {
+  const Cases = require('./cases.js');
+  const searchIdx = makeIndex();
+  const evaluations = {
+    evaluations: [{
+      id: 'eval-z',
+      date: '2026-12-11',
+      task: 'rl',
+      model: { name: 'Qwen/Qwen3.8-27B' },
+      sides: [{ id: 'a', hardware: 'Ascend 910C', libraries: [{ name: 'ROLL', version: '0.4.0' }] }],
+      comparisons: [],
+    }],
+  };
+  const repairs = { repairs: [] };
+  const relations = {
+    entities: [
+      { kind: 'case', id: 'case-z-v5-verified-solution', details: { title: 'ROLL FSDP2 generate bug', category: 'repair-investigation', request: { hardware: 'Ascend 910C', model: 'Qwen/Qwen3.8-27B', framework: 'ROLL', task: 'rl' } } },
+      { kind: 'issue', id: 'v5-issue-1', details: { title: 'FSDP2 generate bypasses root hooks', classification: 'confirmed-defect' } },
+      { kind: 'candidate', id: 'v5-sol-1', details: { title: 'Register generate with FSDP2', solution_type: 'patch', target: { library: 'alibaba/ROLL', version: 'main' }, evidence_level: 'runtime-tested-in-scope', decision: 'not-recorded' } },
+    ],
+    links: [
+      { relation: 'includes', from: { kind: 'case', id: 'case-z-v5-verified-solution' }, to: { kind: 'comparison', id: 'eval-z' } },
+      { relation: 'includes', from: { kind: 'case', id: 'case-z-v5-verified-solution' }, to: { kind: 'issue', id: 'v5-issue-1' } },
+      { relation: 'includes', from: { kind: 'case', id: 'case-z-v5-verified-solution' }, to: { kind: 'candidate', id: 'v5-sol-1' } },
+      { relation: 'addresses', from: { kind: 'candidate', id: 'v5-sol-1' }, to: { kind: 'issue', id: 'v5-issue-1' } },
+    ],
+  };
+  const index = Cases.buildIndex(relations, evaluations, repairs, searchIdx);
+  const byFrameworkOnly = Cases.configurationIssues(index, { library: 'ROLL' });
+  assert.equal(byFrameworkOnly.length, 1);
+  assert.equal(byFrameworkOnly[0].issue.id, 'v5-issue-1');
+  assert.equal(byFrameworkOnly[0].resolution.status, 'fixed');
+  assert.equal(byFrameworkOnly[0].resolution.solution.id, 'v5-sol-1');
+});

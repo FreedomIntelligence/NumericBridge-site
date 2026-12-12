@@ -205,8 +205,8 @@ test("merged GitHub snapshot updates a submitted card, open drawer, and filters 
   assert.match(els.upDrawerTimeline.innerHTML, /aria-current="step"><span[^>]+><\/span>Merged<span class="up-st-d">—/);
   assert.match(els.upDrawerTimeline.innerHTML, /Released<span class="up-st-d">Pending/);
   assert.doesNotMatch(els.upDrawerTimeline.innerHTML, /11-24/);
-  assert.match(els.upDrawerPublicStatus.innerHTML, /GitHub snapshot · Merged · Checks failing · Fresh · Fetched <time/);
-  assert.match(els.upDrawerPublicStatus.innerHTML, /PR updated .*Snapshot refreshed/);
+  assert.match(els.upDrawerPublicStatus.innerHTML, /GitHub live.*Merged.*Checks failing/);
+  assert.match(els.upDrawerPublicStatus.innerHTML, /PR updated <time datetime="2026-11-24T12:00:00\.000Z".*Synced <time/);
   run('US.status = "merged"; paintUpstream();');
   assert.equal(cards.length, 1);
   assert.equal(cards[0].dataset.upId, submitted.id);
@@ -230,10 +230,10 @@ test("GitHub and GitCode snapshots hydrate independently with forge labels and p
   run('upBuilt = true; US.sel = "mindspeed"; paintUpstream(); paintUpstreamDrawer(UPBY.get(US.sel)); loadUpPublicStatus();');
   await setImmediateAsync();
   assert.match(cards[0].slots["[data-up-badge]"].innerHTML, /Merged/);
-  assert.match(cards[0].slots["[data-up-public-status]"].innerHTML, /GitCode snapshot · Merged · Checks unknown/);
-  assert.match(cards[1].slots["[data-up-public-status]"].innerHTML, /GitHub snapshot · Open · Checks failing/);
-  assert.match(cards[2].slots["[data-up-public-status]"].innerHTML, /GitCode snapshot · Closed/);
-  assert.match(els.upDrawerPublicStatus.innerHTML, /GitCode snapshot.*PR updated <time datetime="2026-11-20T17:27:50.000Z"/);
+  assert.equal(cards[0].slots["[data-up-public-status]"].innerHTML, "");
+  assert.match(cards[1].slots["[data-up-public-status]"].innerHTML, /title="GitHub live · Open · Checks failing.*Checks failing/);
+  assert.equal(cards[2].slots["[data-up-public-status]"].innerHTML, "");
+  assert.match(els.upDrawerPublicStatus.innerHTML, /GitCode live.*Merged.*PR updated <time datetime="2026-11-20T17:27:50\.000Z"/);
   assert.ok(els.dwFoot.innerHTML.includes('href="' + gitCode5240 + '"'));
   assert.doesNotMatch(els.dwFoot.innerHTML, /not-published/);
   assert.equal(run('JSON.stringify(upCounts())'), '{"total":3,"merged":1,"review":1,"closed":1}');
