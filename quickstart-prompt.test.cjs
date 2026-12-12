@@ -60,6 +60,16 @@ function makeFixture(lang = 'en') {
   const grantCommunitySubmit = makeNode({type: 'checkbox', checked: true});
   const creditBlock = makeNode({hidden: false});
   const contributorHandle = makeNode({value: ''});
+  const attrs = new Map([['aria-expanded', 'false']]);
+  const advToggle = makeNode({
+    getAttribute: k => attrs.get(k),
+    setAttribute: (k, v) => attrs.set(k, v),
+  });
+  const advBody = makeNode({hidden: true});
+  const advSummary = makeNode({innerHTML: ''});
+  const progressPill = makeNode({textContent: ''});
+  const metaBar = makeNode({innerHTML: ''});
+  const resetBtn = makeNode();
   const preview = makeNode();
   const copy = makeNode();
   const status = makeNode();
@@ -94,6 +104,12 @@ function makeFixture(lang = 'en') {
     'grant-community-submit': grantCommunitySubmit,
     'contributor-credit-block': creditBlock,
     'contributor-handle': contributorHandle,
+    'qs-adv-toggle': advToggle,
+    'qs-adv-body': advBody,
+    'qs-adv-summary': advSummary,
+    'qs-progress': progressPill,
+    'qs-meta-bar': metaBar,
+    'qs-reset': resetBtn,
     'prompt': preview,
     'qs-copy': copy,
     'qs-status': status,
@@ -111,6 +127,7 @@ function makeFixture(lang = 'en') {
     form, preview, sftRadio, diffusionWorkload, diffusionTrainWorkload, onePlatform, twoPlatforms,
     accessB, customReq, limits, grantRoutineSetup, grantBackgroundRun, pluginAscendBridge,
     pluginTrainBridge, pluginCannbot, pluginLightPip, grantCommunitySubmit, creditBlock, contributorHandle,
+    advToggle, advBody, advSummary, progressPill, metaBar, resetBtn,
   };
 }
 
@@ -176,6 +193,20 @@ test('Quick Start authorizations toggle opt-in plugins, GitHub handle credit, lo
   assert.match(withCredit, /按需授权插件=ascendbridge, trainbridge/);
   assert.match(withCredit, /@alice-dev（attribution_mode=github/);
   assert.equal(f.creditBlock.hidden, false);
+  assert.match(f.advSummary.innerHTML, /已选 2 个扩展插件/);
+  assert.match(f.metaBar.innerHTML, /nb-diffusion-train-v1/);
+  assert.match(f.metaBar.innerHTML, /@alice-dev/);
+  assert.match(f.progressPill.textContent, /就绪/);
+
+  // Advanced drawer toggles open and closed via aria-expanded
+  assert.equal(f.advToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(f.advBody.hidden, true);
+  f.advToggle.fire('click');
+  assert.equal(f.advToggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(f.advBody.hidden, false);
+  f.advToggle.fire('click');
+  assert.equal(f.advToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(f.advBody.hidden, true);
 
   // Unchecking community submission hides attribution input and emits local_only
   f.grantCommunitySubmit.checked = false;

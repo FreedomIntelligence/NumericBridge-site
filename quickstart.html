@@ -8,8 +8,8 @@
   <title>快速开始 · NumericBridge</title>
   <meta name="theme-color" content="#f7f5f2">
   <link rel="stylesheet" href="./site-header.css?v=1">
-  <link rel="stylesheet" href="./quickstart.css?v=10">
-  <script defer src="./quickstart.js?v=15"></script>
+  <link rel="stylesheet" href="./quickstart.css?v=11">
+  <script defer src="./quickstart.js?v=16"></script>
   <link rel="icon" type="image/x-icon" href="./assets/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" href="./assets/favicon.png" sizes="96x96">
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" sizes="any">
@@ -20,36 +20,53 @@
 <script src="./site-header.js?v=3"></script>
   <main class="wrap">
     <header class="intro">
-      <h1 data-en="Quick Start">快速开始</h1>
-      <p data-en="Fill in the 5 essentials (model, framework, workload, comparison mode, and platform access) to generate a ready-to-run prompt for your coding agent.">只需填齐 5 项核心信息（模型、适配库、任务类型、对比方式与访问方式），即可生成可直接执行的提示词。</p>
+      <div class="intro-row">
+        <div>
+          <p class="eyebrow" data-en="Prompt Builder · Runs 100% Locally">提示词生成器 · 全程本页本地生成</p>
+          <h1 data-en="Quick Start">快速开始</h1>
+          <p data-en="Fill in the 5 essentials below to generate a structured, ready-to-run prompt for Codex, Claude Code, or any coding agent.">填齐下方 5 项核心信息，即可生成结构化、可直接粘贴给 Codex / Claude Code 等编程助手执行的初始化提示词。</p>
+        </div>
+      </div>
     </header>
     <noscript><p>请启用 JavaScript 生成提示词，或使用<a href="https://github.com/FreedomIntelligence/NumericBridge/blob/main/skills/numericbridge/references/prompt-template.md">中英双语任务模板 / Task template</a>。</p></noscript>
+
     <div class="workspace">
       <section class="panel" aria-labelledby="requirements-title">
-        <h2 id="requirements-title" data-en="Run requirements">执行条件</h2>
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="step-num">1</span>
+            <h2 id="requirements-title" data-en="Run requirements">执行条件</h2>
+          </div>
+          <span id="qs-progress" class="progress-pill" aria-live="polite">0 / 5</span>
+        </div>
+
         <form autocomplete="off" id="qs-form">
           <div class="fields">
             <label><span data-en="Model / checkpoint">模型 / 检查点</span><input id="model" type="text" required placeholder="Qwen/Qwen3-0.6B"></label>
             <label><span data-en="Shared framework">共用适配库</span><input id="framework" type="text" required placeholder="vLLM / Transformers / Diffusers"></label>
+
             <fieldset class="choice-group wide">
               <legend data-en="Workload">任务类型</legend>
-              <div class="choices">
-                <label><input type="radio" name="workload" value="inference" required><span data-en="Inference">推理</span></label>
-                <label><input type="radio" name="workload" value="sft" required><span data-en="Supervised fine-tuning (SFT)">监督微调（SFT）</span></label>
-                <label><input type="radio" name="workload" value="rl" required><span data-en="Reinforcement learning (RL)">强化学习（RL）</span></label>
-                <label><input type="radio" name="workload" id="diffusion-workload" value="diffusion" required><span data-en="Image / video inference (Diffusion / DiT)">图像 / 视频推理（Diffusion / DiT）</span></label>
-                <label><input type="radio" name="workload" id="diffusion-train-workload" value="diffusion-train" required><span data-en="Image / video training / LoRA (Diffusion Train)">图像 / 视频训练 / LoRA（Diffusion Train）</span></label>
-                <label><input type="radio" name="workload" id="other-workload" value="other" required><span data-en="Other">其他</span></label>
+              <div class="choices card-choices">
+                <label class="opt-card"><input type="radio" name="workload" value="inference" required><span data-en="Inference">推理</span></label>
+                <label class="opt-card"><input type="radio" name="workload" value="sft" required><span data-en="Supervised fine-tuning (SFT)">监督微调（SFT）</span></label>
+                <label class="opt-card"><input type="radio" name="workload" value="rl" required><span data-en="Reinforcement learning (RL)">强化学习（RL）</span></label>
+                <label class="opt-card"><input type="radio" name="workload" id="diffusion-workload" value="diffusion" required><span data-en="Image / video inference (Diffusion / DiT)">图像 / 视频推理（Diffusion / DiT）</span></label>
+                <label class="opt-card"><input type="radio" name="workload" id="diffusion-train-workload" value="diffusion-train" required><span data-en="Image / video training / LoRA (Diffusion Train)">图像 / 视频训练 / LoRA（Diffusion Train）</span></label>
+                <label class="opt-card"><input type="radio" name="workload" id="other-workload" value="other" required><span data-en="Other">其他</span></label>
               </div>
             </fieldset>
+
             <label id="workload-name-field" class="wide" hidden><span data-en="Workload name">工作负载名称</span><input id="workload-name" type="text" required disabled placeholder="例如：矩阵乘法精度测试" data-en-placeholder="For example, a matrix multiplication accuracy test"></label>
+
             <fieldset class="choice-group wide">
               <legend data-en="Hardware comparison">对比方式</legend>
-              <div class="choices comparison-choices">
-                <label><input id="one-platform" type="radio" name="comparison" value="card-cpu" required><span data-en="One platform (accelerator card vs. CPU on the same platform)">单平台（同一平台的加速卡与 CPU 对比）</span></label>
-                <label><input id="two-platforms" type="radio" name="comparison" value="card-card" required><span data-en="Two platforms (platform A’s accelerator card vs. platform B’s accelerator card)">双平台（平台 A 的加速卡与平台 B 的加速卡对比）</span></label>
+              <div class="choices card-choices comparison-choices">
+                <label class="opt-card"><input id="one-platform" type="radio" name="comparison" value="card-cpu" required><span data-en="One platform (accelerator card vs. CPU on the same platform)">单平台（同一平台的加速卡与 CPU 对比）</span></label>
+                <label class="opt-card"><input id="two-platforms" type="radio" name="comparison" value="card-card" required><span data-en="Two platforms (platform A’s accelerator card vs. platform B’s accelerator card)">双平台（平台 A 的加速卡与平台 B 的加速卡对比）</span></label>
               </div>
             </fieldset>
+
             <fieldset class="platform">
               <legend id="platform-a-title">算力平台</legend>
               <label><span data-en="Access method">访问方式</span><input id="accessA" type="text" required placeholder="本机、SSH 别名或调度队列名" data-en-placeholder="Local machine, SSH alias or scheduler queue"></label>
@@ -60,18 +77,42 @@
             </fieldset>
           </div>
 
+          <div class="sub-card" id="community-section">
+            <div class="sub-card-head">
+              <span class="step-num subtle">2</span>
+              <h3 class="sub-card-title" data-en="Community submission &amp; contributor credit">社区投稿与贡献者署名</h3>
+            </div>
+            <fieldset class="choice-group">
+              <legend class="sr-only" data-en="Community case submission &amp; contributor credit">社区投稿与贡献者署名</legend>
+              <label class="toggle-row">
+                <input id="grant-community-submit" type="checkbox" checked>
+                <span>
+                  <strong data-en="Auto-submit sanitized case &amp; PR draft to NumericBridge community upon completion">完成后直接脱敏投稿到 NumericBridge 社区</strong>
+                  <small data-en="Submits directly after privacy scan passes (no second prompt); maintainers handle upstream PRs.">通过隐私扫描后直接发送，无需二次确认；上游 PR 仍由社区维护者代提。</small>
+                </span>
+              </label>
+              <div id="contributor-credit-block" class="credit-block">
+                <label for="contributor-handle"><span data-en="Contributor attribution (GitHub @handle recommended)">投稿人署名（推荐填 GitHub 账号）</span><em class="opt-tag accent-tag" data-en="Recommended">推荐</em></label>
+                <input id="contributor-handle" type="text" placeholder="例如：@your-github-handle（留空则匿名；社区转提上游 PR 时会自动带上署名）" data-en-placeholder="For example, @your-github-handle (leave blank for anonymous; credited when maintainers file upstream PRs)">
+              </div>
+            </fieldset>
+          </div>
+
           <div class="optional-section">
-            <h3 class="optional-title" data-en="Optional details">可选补充</h3>
+            <div class="sub-card-head">
+              <span class="step-num subtle">3</span>
+              <h3 class="sub-card-title" data-en="Optional details">可选补充</h3>
+            </div>
             <div class="fields optional-fields">
-              <div class="wide field-block">
+              <div class="field-block">
                 <label for="model-source"><span data-en="Model path or download URL">模型路径 / 下载地址</span><em class="opt-tag" data-en="Optional">选填</em></label>
-                <input id="model-source" type="text" placeholder="例如：/data/models/Qwen3-0.6B 或 https://huggingface.co/..." data-en-placeholder="For example, /data/models/Qwen3-0.6B or https://huggingface.co/...">
-                <p class="field-hint" data-en="Large checkpoints and video models take time to download and some compute nodes are offline. Pre-downloading weights to local or shared storage before starting avoids timeouts.">大模型 / 视频模型下载耗时较长，且部分算力节点无外网；建议提前将权重下载到本地目录或共享存储并填入路径，避免任务阻塞或超时。</p>
+                <input id="model-source" type="text" placeholder="/data/models/Qwen3-0.6B 或 HF URL" data-en-placeholder="/data/models/Qwen3-0.6B or HF URL">
               </div>
-              <div class="wide field-block">
+              <div class="field-block">
                 <label for="limits"><span data-en="Resources and constraints">可用资源与限制</span><em class="opt-tag" data-en="Optional">选填</em></label>
-                <input id="limits" type="text" placeholder="留空表示无额外限制；例如：限用 1 张卡、2 小时内完成" data-en-placeholder="Leave blank for no extra constraints; e.g., 1 card only, 2-hour cap">
+                <input id="limits" type="text" placeholder="例如：限用 1 张卡、2 小时内" data-en-placeholder="e.g., 1 card only, 2-hour cap">
               </div>
+              <p class="field-hint wide info-strip" data-en="Tip: Large checkpoints and video models take time to download and some nodes are offline. Pre-downloading weights to local or shared storage avoids timeouts.">提示：大模型 / 视频模型下载耗时较长，且部分节点无外网；建议提前下载权重到本地或共享目录并填入路径，避免超时。</p>
               <div class="wide field-block">
                 <label for="custom-requirements"><span data-en="Custom requirements">客制化需求</span><em class="opt-tag" data-en="Optional">选填</em></label>
                 <textarea id="custom-requirements" rows="2" placeholder="例如：重点比对 DiT 第 0/15/30 步 latent 与 SSIM；仅做评测不改代码" data-en-placeholder="For example, compare DiT steps 0/15/30 latents and SSIM; measure-only without repairs"></textarea>
@@ -79,51 +120,78 @@
             </div>
           </div>
 
-          <div class="optional-section" id="auth-section">
-            <h3 class="optional-title" data-en="Authorizations &amp; preferences">授权与偏好</h3>
-            <div class="fields optional-fields">
-              <fieldset class="choice-group wide">
+          <div class="advanced-drawer" id="auth-section">
+            <button type="button" id="qs-adv-toggle" class="drawer-trigger" aria-expanded="false" aria-controls="qs-adv-body">
+              <span class="drawer-left">
+                <span class="step-num subtle">4</span>
+                <span class="drawer-title-group">
+                  <strong data-en="Permissions &amp; efficiency plugins">运行权限与提效插件</strong>
+                  <span id="qs-adv-summary" class="drawer-pills"></span>
+                </span>
+              </span>
+              <span class="drawer-chevron" aria-hidden="true">▾</span>
+            </button>
+
+            <div id="qs-adv-body" class="drawer-body" hidden>
+              <fieldset class="choice-group">
                 <legend data-en="Execution permissions">运行授权</legend>
                 <div class="choices auth-choices">
-                  <label><input id="grant-routine-setup" type="checkbox" checked><span data-en="Allow agent to prepare isolated case-private environment (routine-setup)">允许 Agent 在 case 私有目录准备隔离运行环境</span></label>
-                  <label><input id="grant-background-run" type="checkbox" checked><span data-en="Allow agent to continue running in the background within quota">允许在授权配额内后台继续执行</span></label>
+                  <label class="opt-card"><input id="grant-routine-setup" type="checkbox" checked><span data-en="Allow agent to prepare isolated case-private environment (routine-setup)">允许 Agent 在 case 私有目录准备隔离运行环境</span></label>
+                  <label class="opt-card"><input id="grant-background-run" type="checkbox" checked><span data-en="Allow agent to continue running in the background within quota">允许在授权配额内后台继续执行</span></label>
                 </div>
               </fieldset>
-              <fieldset class="choice-group wide">
-                <legend data-en="Optional efficiency plugins (zero-overhead tools are active by default)">提效插件（零开销工具默认激活，高开销按需勾选）</legend>
-                <p class="field-hint" data-en="Built-in log/profile summarizers and preinstalled lightweight tools (msProf, nsys, preinstalled msProbe/FlagGems) are active by default. Check heavier or clone/install plugins below only if needed; single plugin failure falls back to the default path.">内置日志/Trace 摘要与镜像已预装的轻量工具（msProf、nsys、已装 msProbe/FlagGems）默认激活；下方需克隆或安装的插件按需勾选，单次失败自动回退默认方案。</p>
-                <div class="choices auth-choices">
-                  <label><input id="plugin-ascendbridge" type="checkbox"><span data-en="AscendBridge — Ascend NPU adaptation/self-healing (shallow clone ~20 MB into case_dir/plugins)">AscendBridge（昇腾 NPU 迁移/自愈，浅克隆 ~20 MB 至 case 私有目录）</span></label>
-                  <label><input id="plugin-trainbridge" type="checkbox"><span data-en="TrainBridge — GPU-guided NPU training graph fusion (shallow clone ~20 MB into case_dir/plugins)">TrainBridge（GPU 编译图指导 NPU 训练融合，浅克隆 ~20 MB 至 case 私有目录）</span></label>
-                  <label><input id="plugin-cannbot" type="checkbox"><span data-en="CANNBot — Ascend single-op kernel generator (use only if preinstalled)">CANNBot（昇腾单算子生成，仅环境已预装时调用）</span></label>
-                  <label><input id="plugin-light-pip" type="checkbox"><span data-en="Allow on-demand --no-deps install of msProbe / FlagGems (never alters core torch/torch_npu)">允许按需 --no-deps 安装 msProbe / FlagGems（绝不改动核心 torch 版本）</span></label>
-                </div>
-              </fieldset>
-              <fieldset class="choice-group wide">
-                <legend data-en="Community case submission &amp; contributor credit">社区投稿与贡献者署名</legend>
-                <div class="choices auth-choices">
-                  <label><input id="grant-community-submit" type="checkbox" checked><span data-en="Directly submit sanitized case/PR draft to NumericBridge community upon completion (no second confirmation prompt; maintainers handle upstream PRs)">完成后直接脱敏投稿到 NumericBridge 社区（通过隐私扫描后直接发送，无需二次确认；上游 PR 由社区维护者代提）</span></label>
-                </div>
-                <div id="contributor-credit-block" class="credit-block">
-                  <label for="contributor-handle"><span data-en="Contributor attribution (GitHub @handle recommended)">投稿人署名（推荐填 GitHub 账号）</span><em class="opt-tag" data-en="Optional">选填</em></label>
-                  <input id="contributor-handle" type="text" placeholder="例如：@your-github-handle（留空则匿名；填写后社区转提上游 PR 时会自动带上署名）" data-en-placeholder="For example, @your-github-handle (leave blank for anonymous; credited when maintainers file upstream PRs)">
+
+              <fieldset class="choice-group">
+                <legend data-en="Optional efficiency plugins (zero-overhead tools are active by default)">提效插件（零开销默认激活，高开销按需勾选）</legend>
+                <p class="field-hint" data-en="Built-in log/profile summarizers and preinstalled lightweight tools (msProf, nsys, preinstalled msProbe/FlagGems) are active by default. Check heavier or clone/install plugins below only if needed; single plugin failure falls back to the default path.">内置日志/Trace 摘要与镜像已预装的轻量工具（msProf、nsys、已装 msProbe/FlagGems）默认激活；下方插件按需勾选，单次失败即回退默认方案。</p>
+                <div class="choices plugin-grid">
+                  <label class="opt-card plugin-card"><input id="plugin-ascendbridge" type="checkbox"><span><strong>AscendBridge</strong><em class="meta-chip" data-en="~20 MB clone">~20 MB 私有克隆</em><small data-en="Ascend NPU migration &amp; launch self-healing">昇腾 NPU 迁移与报错自愈</small></span></label>
+                  <label class="opt-card plugin-card"><input id="plugin-trainbridge" type="checkbox"><span><strong>TrainBridge</strong><em class="meta-chip" data-en="~20 MB clone">~20 MB 私有克隆</em><small data-en="GPU-guided NPU training graph fusion">GPU 编译图指导 NPU 训练融合</small></span></label>
+                  <label class="opt-card plugin-card"><input id="plugin-cannbot" type="checkbox"><span><strong>CANNBot</strong><em class="meta-chip" data-en="Preinstalled">仅已预装</em><small data-en="Ascend single-op kernel generator">昇腾单算子自动生成</small></span></label>
+                  <label class="opt-card plugin-card"><input id="plugin-light-pip" type="checkbox"><span><strong>msProbe / FlagGems</strong><em class="meta-chip">--no-deps</em><small data-en="On-demand install without altering core torch">按需安装，不改核心 torch</small></span></label>
                 </div>
               </fieldset>
             </div>
           </div>
         </form>
       </section>
+
       <section class="panel preview" aria-labelledby="prompt-title">
-        <div class="preview-heading"><h2 id="prompt-title" data-en="Your prompt">生成的提示词</h2><button id="qs-copy" type="button" class="primary" disabled data-en="Copy prompt">复制提示词</button></div>
-        <textarea id="prompt" readonly rows="14" aria-labelledby="prompt-title" aria-describedby="qs-status" placeholder="填齐上方 5 项必填信息后，这里会自动生成提示词。" data-en-placeholder="Your prompt will appear here once the 5 required fields are complete."></textarea>
-        <p class="note" data-en="The prompt is generated locally in this tab.">提示词在当前标签页本地生成。</p>
-        <p id="qs-status" role="status" aria-live="polite"></p>
+        <div class="preview-heading">
+          <h2 id="prompt-title" data-en="Your prompt">生成的提示词</h2>
+          <div class="preview-actions">
+            <button id="qs-reset" type="button" class="ghost" data-en="Reset">重置</button>
+            <button id="qs-copy" type="button" class="primary" disabled data-en="Copy prompt">复制提示词</button>
+          </div>
+        </div>
+        <div id="qs-meta-bar" class="meta-bar" aria-live="polite"></div>
+        <textarea id="prompt" readonly rows="17" aria-labelledby="prompt-title" aria-describedby="qs-status" placeholder="填齐左侧 5 项必填信息后，这里会自动生成结构化提示词。" data-en-placeholder="Your structured prompt will appear here once the 5 required fields on the left are complete."></textarea>
+        <div class="preview-foot">
+          <p class="note" data-en="Generated locally in this tab — nothing is sent to any server.">提示词在当前标签页本地生成，不会上传到任何服务器。</p>
+          <p id="qs-status" role="status" aria-live="polite"></p>
+        </div>
       </section>
     </div>
+
     <section class="guide" aria-labelledby="guide-title">
       <h2 id="guide-title" data-en="Use your prompt">如何使用提示词</h2>
-      <p data-en="Click “Copy prompt”, start a new conversation in a coding agent such as Codex or Claude Code, then paste and send the prompt as your first message.">点击「复制提示词」，在 Codex、Claude Code 等编程助手中新建会话，把提示词作为第一条消息粘贴并发送。</p>
-      <p data-en="To run the task, open the conversation in the project directory that can access the platforms you specified.">执行任务时，从能访问所填算力平台的项目目录打开会话。</p>
+      <div class="guide-steps">
+        <article class="guide-card">
+          <span class="guide-idx">01</span>
+          <h3 data-en="Configure once">一次配齐条件与授权</h3>
+          <p data-en="Fill the 5 essentials, set your optional GitHub attribution and plugins, and inspect the live preview on the right.">填齐 5 项核心条件，按需设置投稿署名与扩展插件，右侧实时生成完整提示词。</p>
+        </article>
+        <article class="guide-card">
+          <span class="guide-idx">02</span>
+          <h3 data-en="Start a fresh session">新建 Agent 会话</h3>
+          <p data-en="Click “Copy prompt”, start a new conversation in a coding agent such as Codex or Claude Code, then paste and send the prompt as your first message.">点击「复制提示词」，在 Codex、Claude Code 等编程助手中新建会话，把提示词作为第一条消息粘贴并发送。</p>
+        </article>
+        <article class="guide-card">
+          <span class="guide-idx">03</span>
+          <h3 data-en="Run from the right host">从对应目录启动</h3>
+          <p data-en="To run the task, open the conversation in the project directory that can access the platforms you specified.">执行任务时，从能访问所填算力平台的项目目录打开会话。</p>
+        </article>
+      </div>
     </section>
   </main>
 </body>

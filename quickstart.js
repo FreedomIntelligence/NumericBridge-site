@@ -22,13 +22,21 @@
   const grantCommunitySubmit = get('grant-community-submit');
   const creditBlock = get('contributor-credit-block');
   const contributorHandle = get('contributor-handle');
+  const advToggle = get('qs-adv-toggle');
+  const advBody = get('qs-adv-body');
+  const advSummary = get('qs-adv-summary');
+  const progressPill = get('qs-progress');
+  const metaBar = get('qs-meta-bar');
+  const resetBtn = get('qs-reset');
   const preview = get('prompt');
   const copy = get('qs-copy');
   const status = get('qs-status');
   const translations = Array.from(document.querySelectorAll('[data-en]'), element => ({element, zh: element.textContent}));
   const placeholders = Array.from(document.querySelectorAll('[data-en-placeholder]'), element => ({element, zh: element.placeholder}));
   let revision = 0;
+  let copyTimer = null;
   const text = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
+  const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // Prevent user text from closing an outer XML section tag while preserving inline angle brackets.
   const sanitizeBoundary = value => value.replace(/<\s*\//g, '< /');
 
@@ -166,6 +174,65 @@
     return lines.join('\n');
   }
 
+  function updateSummaryUI(fields, missing) {
+    const routineAllowed = grantRoutineSetup ? grantRoutineSetup.checked : true;
+    const backgroundAllowed = grantBackgroundRun ? grantBackgroundRun.checked : true;
+    const optedPlugins = [];
+    if (pluginAscendBridge?.checked) optedPlugins.push('AscendBridge');
+    if (pluginTrainBridge?.checked) optedPlugins.push('TrainBridge');
+    if (pluginCannbot?.checked) optedPlugins.push('CANNBot');
+    if (pluginLightPip?.checked) optedPlugins.push('msProbe/FlagGems');
+
+    if (advSummary) {
+      const pills = [
+        `<span class="pill">${escapeHtml(text('环境准备', 'Setup'))} ${routineAllowed ? '✓' : '✕'}</span>`,
+        `<span class="pill">${escapeHtml(text('后台运行', 'Background'))} ${backgroundAllowed ? '✓' : '✕'}</span>`,
+        optedPlugins.length
+          ? `<span class="pill is-accent">${escapeHtml(text(`已选 ${optedPlugins.length} 个扩展插件`, `${optedPlugins.length} opt-in plugin(s)`))}</span>`
+          : `<span class="pill">${escapeHtml(text('仅零开销默认插件', 'Zero-overhead defaults'))}</span>`,
+      ];
+      advSummary.innerHTML = pills.join('');
+    }
+
+    if (progressPill) {
+      const groups = new Map();
+      for (const field of fields) {
+        const key = field.type === 'radio' ? field.name : field.id;
+        const ok = field.type === 'radio' ? (groups.get(key) || field.checked) : Boolean(!field.validity.valueMissing && field.value.trim());
+        groups.set(key, ok);
+      }
+      const total = groups.size;
+      const done = Array.from(groups.values()).filter(Boolean).length;
+      progressPill.textContent = done === total
+        ? text(`${done} / ${total} 就绪`, `${done} / ${total} Ready`)
+        : `${done} / ${total}`;
+      if (progressPill.classList) progressPill.classList.toggle('is-ready', done === total);
+    }
+
+    if (metaBar) {
+      if (missing) {
+        metaBar.innerHTML = '';
+        return;
+      }
+      const profileId = diffusionTrainWorkload?.checked
+        ? 'nb-diffusion-train-v1'
+        : diffusionWorkload.checked
+          ? 'nb-diffusion-v1'
+          : 'nb-default-v1';
+      const submitAllowed = grantCommunitySubmit ? grantCommunitySubmit.checked : true;
+      const handle = contributorHandle ? contributorHandle.value.trim() : '';
+      const submitBadge = submitAllowed
+        ? text(`自动脱敏投稿 · ${handle || '匿名'}`, `Auto-submit · ${handle || 'anonymous'}`)
+        : text('仅本地交付', 'Local only');
+      const charCount = preview.value.length;
+      metaBar.innerHTML = [
+        `<span class="pill is-accent">${escapeHtml(profileId)}</span>`,
+        `<span class="pill">${escapeHtml(submitBadge)}</span>`,
+        `<span class="pill">${escapeHtml(text(`${charCount} 字符`, `${charCount} chars`))}</span>`,
+      ].join('');
+    }
+  }
+
   function refreshPrompt() {
     revision++;
     get('workload-name-field').hidden = !otherWorkload.checked;
@@ -185,6 +252,13 @@
     const nextField = missing ? fieldName(missing) : '';
     const message = missing ? text('请填写「' + nextField + '」。', 'Complete “' + nextField + '”.') : '';
     if (status.textContent !== message) status.textContent = message;
+    if (status.classList) status.classList.remove('is-ok');
+    if (copyTimer) {
+      clearTimeout(copyTimer);
+      copyTimer = null;
+    }
+    if (copy.classList) copy.classList.remove('is-copied');
+    updateSummaryUI(fields, missing);
   }
 
   function renderLanguage() {
@@ -192,6 +266,24 @@
     for (const {element, zh} of translations) element.textContent = text(zh, element.dataset.en);
     for (const {element, zh} of placeholders) element.placeholder = text(zh, element.dataset.enPlaceholder);
     refreshPrompt();
+  }
+
+  if (advToggle && advBody) {
+    advToggle.addEventListener('click', () => {
+      const open = advToggle.getAttribute('aria-expanded') === 'true';
+      advToggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+      advBody.hidden = open;
+    });
+  }
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      if (typeof form.reset === 'function') form.reset();
+      if (advToggle && advBody) {
+        advToggle.setAttribute('aria-expanded', 'false');
+        advBody.hidden = true;
+      }
+      refreshPrompt();
+    });
   }
 
   form.addEventListener('submit', event => event.preventDefault());
@@ -204,7 +296,15 @@
     const attempt = revision;
     try {
       await navigator.clipboard.writeText(preview.value);
-      if (attempt === revision) status.textContent = text('已复制提示词', 'Prompt copied');
+      if (attempt === revision) {
+        status.textContent = text('已复制提示词', 'Prompt copied');
+        if (status.classList) status.classList.add('is-ok');
+        if (copy.classList) {
+          copy.classList.add('is-copied');
+          if (copyTimer) clearTimeout(copyTimer);
+          copyTimer = setTimeout(() => copy.classList.remove('is-copied'), 1800);
+        }
+      }
     } catch {
       if (attempt !== revision) return;
       preview.focus();
