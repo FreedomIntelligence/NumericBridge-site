@@ -8,8 +8,8 @@
   <title>快速开始 · NumericBridge</title>
   <meta name="theme-color" content="#f7f5f2">
   <link rel="stylesheet" href="./site-header.css?v=1">
-  <link rel="stylesheet" href="./quickstart.css?v=9">
-  <script defer src="./quickstart.js?v=14"></script>
+  <link rel="stylesheet" href="./quickstart.css?v=10">
+  <script defer src="./quickstart.js?v=15"></script>
   <link rel="icon" type="image/x-icon" href="./assets/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" href="./assets/favicon.png" sizes="96x96">
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" sizes="any">
@@ -37,7 +37,8 @@
                 <label><input type="radio" name="workload" value="inference" required><span data-en="Inference">推理</span></label>
                 <label><input type="radio" name="workload" value="sft" required><span data-en="Supervised fine-tuning (SFT)">监督微调（SFT）</span></label>
                 <label><input type="radio" name="workload" value="rl" required><span data-en="Reinforcement learning (RL)">强化学习（RL）</span></label>
-                <label><input type="radio" name="workload" id="diffusion-workload" value="diffusion" required><span data-en="Image / video generation (Diffusion / DiT)">图像 / 视频生成（Diffusion / DiT）</span></label>
+                <label><input type="radio" name="workload" id="diffusion-workload" value="diffusion" required><span data-en="Image / video inference (Diffusion / DiT)">图像 / 视频推理（Diffusion / DiT）</span></label>
+                <label><input type="radio" name="workload" id="diffusion-train-workload" value="diffusion-train" required><span data-en="Image / video training / LoRA (Diffusion Train)">图像 / 视频训练 / LoRA（Diffusion Train）</span></label>
                 <label><input type="radio" name="workload" id="other-workload" value="other" required><span data-en="Other">其他</span></label>
               </div>
             </fieldset>
@@ -73,8 +74,41 @@
               </div>
               <div class="wide field-block">
                 <label for="custom-requirements"><span data-en="Custom requirements">客制化需求</span><em class="opt-tag" data-en="Optional">选填</em></label>
-                <textarea id="custom-requirements" rows="2" placeholder="例如：重点比对 DiT 第 0/15/30 步 latent 与 SSIM；NPU 算子优化优先调用 cannbot；仅做评测不改代码" data-en-placeholder="For example, compare DiT steps 0/15/30 latents and SSIM; delegate NPU kernel tuning to cannbot; measure-only without repairs"></textarea>
+                <textarea id="custom-requirements" rows="2" placeholder="例如：重点比对 DiT 第 0/15/30 步 latent 与 SSIM；仅做评测不改代码" data-en-placeholder="For example, compare DiT steps 0/15/30 latents and SSIM; measure-only without repairs"></textarea>
               </div>
+            </div>
+          </div>
+
+          <div class="optional-section" id="auth-section">
+            <h3 class="optional-title" data-en="Authorizations &amp; preferences">授权与偏好</h3>
+            <div class="fields optional-fields">
+              <fieldset class="choice-group wide">
+                <legend data-en="Execution permissions">运行授权</legend>
+                <div class="choices auth-choices">
+                  <label><input id="grant-routine-setup" type="checkbox" checked><span data-en="Allow agent to prepare isolated case-private environment (routine-setup)">允许 Agent 在 case 私有目录准备隔离运行环境</span></label>
+                  <label><input id="grant-background-run" type="checkbox" checked><span data-en="Allow agent to continue running in the background within quota">允许在授权配额内后台继续执行</span></label>
+                </div>
+              </fieldset>
+              <fieldset class="choice-group wide">
+                <legend data-en="Optional efficiency plugins (zero-overhead tools are active by default)">提效插件（零开销工具默认激活，高开销按需勾选）</legend>
+                <p class="field-hint" data-en="Built-in log/profile summarizers and preinstalled lightweight tools (msProf, nsys, preinstalled msProbe/FlagGems) are active by default. Check heavier or clone/install plugins below only if needed; single plugin failure falls back to the default path.">内置日志/Trace 摘要与镜像已预装的轻量工具（msProf、nsys、已装 msProbe/FlagGems）默认激活；下方需克隆或安装的插件按需勾选，单次失败自动回退默认方案。</p>
+                <div class="choices auth-choices">
+                  <label><input id="plugin-ascendbridge" type="checkbox"><span data-en="AscendBridge — Ascend NPU adaptation/self-healing (shallow clone ~20 MB into case_dir/plugins)">AscendBridge（昇腾 NPU 迁移/自愈，浅克隆 ~20 MB 至 case 私有目录）</span></label>
+                  <label><input id="plugin-trainbridge" type="checkbox"><span data-en="TrainBridge — GPU-guided NPU training graph fusion (shallow clone ~20 MB into case_dir/plugins)">TrainBridge（GPU 编译图指导 NPU 训练融合，浅克隆 ~20 MB 至 case 私有目录）</span></label>
+                  <label><input id="plugin-cannbot" type="checkbox"><span data-en="CANNBot — Ascend single-op kernel generator (use only if preinstalled)">CANNBot（昇腾单算子生成，仅环境已预装时调用）</span></label>
+                  <label><input id="plugin-light-pip" type="checkbox"><span data-en="Allow on-demand --no-deps install of msProbe / FlagGems (never alters core torch/torch_npu)">允许按需 --no-deps 安装 msProbe / FlagGems（绝不改动核心 torch 版本）</span></label>
+                </div>
+              </fieldset>
+              <fieldset class="choice-group wide">
+                <legend data-en="Community case submission &amp; contributor credit">社区投稿与贡献者署名</legend>
+                <div class="choices auth-choices">
+                  <label><input id="grant-community-submit" type="checkbox" checked><span data-en="Directly submit sanitized case/PR draft to NumericBridge community upon completion (no second confirmation prompt; maintainers handle upstream PRs)">完成后直接脱敏投稿到 NumericBridge 社区（通过隐私扫描后直接发送，无需二次确认；上游 PR 由社区维护者代提）</span></label>
+                </div>
+                <div id="contributor-credit-block" class="credit-block">
+                  <label for="contributor-handle"><span data-en="Contributor attribution (GitHub @handle recommended)">投稿人署名（推荐填 GitHub 账号）</span><em class="opt-tag" data-en="Optional">选填</em></label>
+                  <input id="contributor-handle" type="text" placeholder="例如：@your-github-handle（留空则匿名；填写后社区转提上游 PR 时会自动带上署名）" data-en-placeholder="For example, @your-github-handle (leave blank for anonymous; credited when maintainers file upstream PRs)">
+                </div>
+              </fieldset>
             </div>
           </div>
         </form>

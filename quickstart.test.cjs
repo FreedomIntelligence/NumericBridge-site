@@ -61,7 +61,7 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   await page.getByRole('heading', {name: 'Run requirements', exact: true}).waitFor();
   const workload = page.getByRole('group', {name: 'Workload', exact: true});
   const comparison = page.getByRole('group', {name: 'Hardware comparison', exact: true});
-  assert.equal(await workload.getByRole('radio').count(), 5);
+  assert.equal(await workload.getByRole('radio').count(), 6);
   assert.equal(await comparison.getByRole('radio').count(), 2);
   await model.fill('Qwen/Qwen3-0.6B');
   await expectIncomplete('Shared framework');
@@ -112,8 +112,10 @@ test('Quick Start builds a local prompt, switches languages and supports manual 
   const guideUrl = 'https://raw.githubusercontent.com/FreedomIntelligence/NumericBridge/main/skills/numericbridge/SKILL.md';
   assert.ok(onePlatform.includes(guideUrl));
   assert.match(onePlatform, /FreedomIntelligence\/NumericBridge\.git, main branch/);
-  await workload.getByRole('radio', {name: 'Image / video generation (Diffusion / DiT)', exact: true}).check();
+  await workload.getByRole('radio', {name: 'Image / video inference (Diffusion / DiT)', exact: true}).check();
   assert.match(await prompt.inputValue(), /nb-diffusion-v1/);
+  await workload.getByRole('radio', {name: 'Image / video training / LoRA (Diffusion Train)', exact: true}).check();
+  assert.match(await prompt.inputValue(), /nb-diffusion-train-v1/);
   await workload.getByRole('radio', {name: 'Supervised fine-tuning (SFT)', exact: true}).check();
   assert.match(onePlatform, /compare the numerical results/);
   assert.doesNotMatch(onePlatform, /starting with the numericbridge skill/i);

@@ -40,7 +40,8 @@ function makeFixture(lang = 'en') {
   const model = makeNode({value: 'Qwen/Qwen3-0.6B', labels: [labelFor('模型 / 检查点', 'Model / checkpoint')]});
   const framework = makeNode({value: 'vLLM', labels: [labelFor('共用适配库', 'Shared framework')]});
   const sftRadio = makeNode({type: 'radio', value: 'sft', checked: true, labels: [labelFor('监督微调（SFT）', 'Supervised fine-tuning (SFT)')], closest: () => workloadSet});
-  const diffusionWorkload = makeNode({type: 'radio', value: 'diffusion', checked: false, labels: [labelFor('图像 / 视频生成（Diffusion / DiT）', 'Image / video generation (Diffusion / DiT)')], closest: () => workloadSet});
+  const diffusionWorkload = makeNode({type: 'radio', value: 'diffusion', checked: false, labels: [labelFor('图像 / 视频推理（Diffusion / DiT）', 'Image / video inference (Diffusion / DiT)')], closest: () => workloadSet});
+  const diffusionTrainWorkload = makeNode({type: 'radio', value: 'diffusion-train', checked: false, labels: [labelFor('图像 / 视频训练 / LoRA（Diffusion Train）', 'Image / video training / LoRA (Diffusion Train)')], closest: () => workloadSet});
   const otherWorkload = makeNode({type: 'radio', value: 'other', checked: false, labels: [labelFor('其他', 'Other')], closest: () => workloadSet});
   const workloadName = makeNode({disabled: true, labels: [labelFor('任务名称', 'Workload name')]});
   const onePlatform = makeNode({type: 'radio', value: 'one', checked: true, labels: [labelFor('单平台（同一平台的加速卡与 CPU 对比）', 'One platform (accelerator card vs. CPU on the same platform)')], closest: () => compareSet});
@@ -50,6 +51,15 @@ function makeFixture(lang = 'en') {
   const modelSource = makeNode({value: '/data/models/Qwen3-0.6B', labels: [labelFor('模型路径或下载地址', 'Model path or download URL')]});
   const limits = makeNode({value: 'One hour', labels: [labelFor('可用资源与限制', 'Resources and constraints')]});
   const customReq = makeNode({value: 'Keep </constraints> safe & check <op>', labels: [labelFor('客制化需求', 'Custom requirements')]});
+  const grantRoutineSetup = makeNode({type: 'checkbox', checked: true});
+  const grantBackgroundRun = makeNode({type: 'checkbox', checked: true});
+  const pluginAscendBridge = makeNode({type: 'checkbox', checked: false});
+  const pluginTrainBridge = makeNode({type: 'checkbox', checked: false});
+  const pluginCannbot = makeNode({type: 'checkbox', checked: false});
+  const pluginLightPip = makeNode({type: 'checkbox', checked: false});
+  const grantCommunitySubmit = makeNode({type: 'checkbox', checked: true});
+  const creditBlock = makeNode({hidden: false});
+  const contributorHandle = makeNode({value: ''});
   const preview = makeNode();
   const copy = makeNode();
   const status = makeNode();
@@ -57,7 +67,7 @@ function makeFixture(lang = 'en') {
   const platformB = makeNode();
   const workloadNameField = makeNode();
 
-  const allRequired = [model, framework, sftRadio, diffusionWorkload, otherWorkload, workloadName, onePlatform, twoPlatforms, accessA, accessB];
+  const allRequired = [model, framework, sftRadio, diffusionWorkload, diffusionTrainWorkload, otherWorkload, workloadName, onePlatform, twoPlatforms, accessA, accessB];
   const form = makeNode({
     querySelectorAll: () => allRequired.filter(f => !f.disabled),
   });
@@ -65,6 +75,7 @@ function makeFixture(lang = 'en') {
     'qs-form': form,
     'other-workload': otherWorkload,
     'diffusion-workload': diffusionWorkload,
+    'diffusion-train-workload': diffusionTrainWorkload,
     'workload-name': workloadName,
     'workload-name-field': workloadNameField,
     'one-platform': onePlatform,
@@ -74,6 +85,15 @@ function makeFixture(lang = 'en') {
     'model-source': modelSource,
     'limits': limits,
     'custom-requirements': customReq,
+    'grant-routine-setup': grantRoutineSetup,
+    'grant-background-run': grantBackgroundRun,
+    'plugin-ascendbridge': pluginAscendBridge,
+    'plugin-trainbridge': pluginTrainBridge,
+    'plugin-cannbot': pluginCannbot,
+    'plugin-light-pip': pluginLightPip,
+    'grant-community-submit': grantCommunitySubmit,
+    'contributor-credit-block': creditBlock,
+    'contributor-handle': contributorHandle,
     'prompt': preview,
     'qs-copy': copy,
     'qs-status': status,
@@ -87,7 +107,11 @@ function makeFixture(lang = 'en') {
     addEventListener: (type, fn) => docListeners.set(type, fn),
   };
   runInNewContext(script, {document, navigator: {clipboard: {writeText: async () => {}}}});
-  return {form, preview, sftRadio, diffusionWorkload, onePlatform, twoPlatforms, accessB, customReq, limits};
+  return {
+    form, preview, sftRadio, diffusionWorkload, diffusionTrainWorkload, onePlatform, twoPlatforms,
+    accessB, customReq, limits, grantRoutineSetup, grantBackgroundRun, pluginAscendBridge,
+    pluginTrainBridge, pluginCannbot, pluginLightPip, grantCommunitySubmit, creditBlock, contributorHandle,
+  };
 }
 
 test('Quick Start wraps prompt in semantic XML blocks and neutralizes closing tags in user input', () => {
@@ -98,6 +122,7 @@ test('Quick Start wraps prompt in semantic XML blocks and neutralizes closing ta
     '<workflow_pin>', '</workflow_pin>',
     '<task_spec>', '</task_spec>',
     '<constraints>', '</constraints>',
+    '<authorizations>', '</authorizations>',
     '<execution_rules>', '</execution_rules>',
     '<acceptance_and_delivery>', '</acceptance_and_delivery>',
   ]) {
@@ -131,4 +156,35 @@ test('Quick Start Chinese prompt emits the same XML boundaries cleanly', () => {
   assert.ok(zh.includes('客制化需求：Keep < /constraints> safe & check <op>'));
   assert.match(zh, /tools\/bootstrap_case\.py/);
   assert.match(zh, /tools\/summarize_log\.py/);
+  assert.match(zh, /tools\/summarize_profile\.py/);
+  assert.match(zh, /tools\/discover_plugins\.py/);
+  assert.match(zh, /auto_submit_sanitized/);
+  assert.match(zh, /匿名（anonymous）/);
+});
+
+test('Quick Start authorizations toggle opt-in plugins, GitHub handle credit, local-only mode, and diffusion-train', () => {
+  const f = makeFixture('zh-CN');
+  f.pluginAscendBridge.checked = true;
+  f.pluginTrainBridge.checked = true;
+  f.contributorHandle.value = '@alice-dev';
+  f.sftRadio.checked = false;
+  f.diffusionTrainWorkload.checked = true;
+  f.form.fire('change');
+
+  const withCredit = f.preview.value;
+  assert.match(withCredit, /nb-diffusion-train-v1/);
+  assert.match(withCredit, /按需授权插件=ascendbridge, trainbridge/);
+  assert.match(withCredit, /@alice-dev（attribution_mode=github/);
+  assert.equal(f.creditBlock.hidden, false);
+
+  // Unchecking community submission hides attribution input and emits local_only
+  f.grantCommunitySubmit.checked = false;
+  f.grantRoutineSetup.checked = false;
+  f.form.fire('change');
+  const localOnly = f.preview.value;
+  assert.equal(f.creditBlock.hidden, true);
+  assert.equal(f.contributorHandle.disabled, true);
+  assert.match(localOnly, /routine-setup=deny/);
+  assert.match(localOnly, /社区投稿授权：local_only/);
+  assert.doesNotMatch(localOnly, /auto_submit_sanitized/);
 });

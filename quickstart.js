@@ -5,6 +5,7 @@
   const form = get('qs-form');
   const otherWorkload = get('other-workload');
   const diffusionWorkload = get('diffusion-workload');
+  const diffusionTrainWorkload = get('diffusion-train-workload');
   const workloadName = get('workload-name');
   const onePlatform = get('one-platform');
   const twoPlatforms = get('two-platforms');
@@ -12,6 +13,15 @@
   const modelSource = get('model-source');
   const limits = get('limits');
   const customReq = get('custom-requirements');
+  const grantRoutineSetup = get('grant-routine-setup');
+  const grantBackgroundRun = get('grant-background-run');
+  const pluginAscendBridge = get('plugin-ascendbridge');
+  const pluginTrainBridge = get('plugin-trainbridge');
+  const pluginCannbot = get('plugin-cannbot');
+  const pluginLightPip = get('plugin-light-pip');
+  const grantCommunitySubmit = get('grant-community-submit');
+  const creditBlock = get('contributor-credit-block');
+  const contributorHandle = get('contributor-handle');
   const preview = get('prompt');
   const copy = get('qs-copy');
   const status = get('qs-status');
@@ -48,15 +58,62 @@
     const customVal = customReq.value.trim();
     if (customVal) constraintLines.push(fieldName(customReq) + text('：', ': ') + sanitizeBoundary(customVal));
 
-    const profileNote = diffusionWorkload.checked
-      ? text('在原始工作负载上按固定验收档位 nb-diffusion-v1（冻结共享初始噪声，比对 DiT 单步输出 diffusion-step、终态 latent 及像素/帧 SSIM/PSNR）复验。若验收未通过，在授权范围内继续诊断、修复并复验；非原版执行（patched 或 operator_policy）须保留原版基线数据。',
-        'Verify the original workload against the fixed nb-diffusion-v1 acceptance criterion (frozen shared initial noise, DiT single-step diffusion-step, final diffusion-latent, and pixel/frame SSIM/PSNR). If acceptance fails, continue within your grant to diagnose, repair, and re-verify; keep stock baseline measurements whenever reporting patched or operator_policy results.')
-      : text('在原始工作负载上按固定的验收标准（nb-default-v1）复验。若验收未通过，在授权范围内继续诊断、修复并复验；非原版执行（patched 或 operator_policy）须保留原版基线数据。',
-        'Verify the original workload against the fixed acceptance criterion (nb-default-v1). If acceptance fails, continue within your grant to diagnose, repair, and re-verify; keep stock baseline measurements whenever reporting patched or operator_policy results.');
+    const profileNote = diffusionTrainWorkload?.checked
+      ? text('在原始工作负载上按固定验收档位 nb-diffusion-train-v1（冻结同一训练批次、时间步 t 与共享噪声 ε，禁用 dropout 与打乱，比对前向 diffusion-step、objective loss、gradients/postclip-gradients 与单步 updates）复验。若验收未通过，在授权范围内继续诊断、修复并复验；非原版执行（patched 或 operator_policy）须保留原版基线数据。',
+        'Verify the original workload against the fixed nb-diffusion-train-v1 acceptance criterion (frozen shared training batch, timestep t, and noise epsilon, dropout/shuffling disabled, comparing forward diffusion-step, objective loss, gradients/postclip-gradients, and single-step updates). If acceptance fails, continue within your grant to diagnose, repair, and re-verify; keep stock baseline measurements whenever reporting patched or operator_policy results.')
+      : diffusionWorkload.checked
+        ? text('在原始工作负载上按固定验收档位 nb-diffusion-v1（冻结共享初始噪声，比对 DiT 单步输出 diffusion-step、终态 latent 及像素/帧 SSIM/PSNR）复验。若验收未通过，在授权范围内继续诊断、修复并复验；非原版执行（patched 或 operator_policy）须保留原版基线数据。',
+          'Verify the original workload against the fixed nb-diffusion-v1 acceptance criterion (frozen shared initial noise, DiT single-step diffusion-step, final diffusion-latent, and pixel/frame SSIM/PSNR). If acceptance fails, continue within your grant to diagnose, repair, and re-verify; keep stock baseline measurements whenever reporting patched or operator_policy results.')
+        : text('在原始工作负载上按固定的验收标准（nb-default-v1）复验。若验收未通过，在授权范围内继续诊断、修复并复验；非原版执行（patched 或 operator_policy）须保留原版基线数据。',
+          'Verify the original workload against the fixed acceptance criterion (nb-default-v1). If acceptance fails, continue within your grant to diagnose, repair, and re-verify; keep stock baseline measurements whenever reporting patched or operator_policy results.');
+
+    const routineAllowed = grantRoutineSetup ? grantRoutineSetup.checked : true;
+    const backgroundAllowed = grantBackgroundRun ? grantBackgroundRun.checked : true;
+    const optedPlugins = [];
+    if (pluginAscendBridge?.checked) optedPlugins.push('ascendbridge');
+    if (pluginTrainBridge?.checked) optedPlugins.push('trainbridge');
+    if (pluginCannbot?.checked) optedPlugins.push('cannbot');
+    if (pluginLightPip?.checked) optedPlugins.push('msprobe/flaggems(pip-no-deps)');
+
+    const submitAllowed = grantCommunitySubmit ? grantCommunitySubmit.checked : true;
+    const rawCredit = contributorHandle ? contributorHandle.value.trim() : '';
+    const safeCredit = sanitizeBoundary(rawCredit);
+    const creditMode = !safeCredit ? 'anonymous' : (/^@[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(safeCredit) ? 'github' : 'nickname');
+
+    const authLines = [
+      text(
+        `运行权限：routine-setup=${routineAllowed ? 'allow' : 'deny'}；background-run=${backgroundAllowed ? 'allow' : 'deny'}`,
+        `Execution permissions: routine-setup=${routineAllowed ? 'allow' : 'deny'}; background-run=${backgroundAllowed ? 'allow' : 'deny'}`,
+      ),
+      text(
+        `提效插件：默认启用内置摘要（tools/summarize_log.py、tools/summarize_profile.py）及环境已预装零开销工具（先运行 tools/discover_plugins.py 探测）；按需授权插件=${optedPlugins.length ? optedPlugins.join(', ') : 'none（仅用默认路径与已预装轻量工具，不克隆或安装外部插件）'}。由 Agent 自主选择是否调用，单次失败即回退默认方案，且所有产出须经 NumericBridge 独立复验。`,
+        `Efficiency plugins: built-in summarizers (tools/summarize_log.py, tools/summarize_profile.py) and preinstalled zero-overhead tools are active by default (probe with tools/discover_plugins.py); opt-in plugins=${optedPlugins.length ? optedPlugins.join(', ') : 'none (use default path and preinstalled lightweight tools only; do not clone or install external plugins)'}. Agent chooses autonomously, falls back to the default path after 1 plugin/install failure, and verifies all outputs independently via NumericBridge.`,
+      ),
+    ];
+
+    if (submitAllowed) {
+      const creditText = creditMode === 'anonymous'
+        ? text('匿名（anonymous）', 'anonymous')
+        : text(`${safeCredit}（attribution_mode=${creditMode}；社区转提上游 PR 时将在尾注带上该贡献者署名）`,
+          `${safeCredit} (attribution_mode=${creditMode}; credited by maintainers when filing upstream PRs)`);
+      authLines.push(
+        text(
+          `社区投稿授权：auto_submit_sanitized（用户已在启动时端到端授权：任务达标且通过 anonymize_scan.py 隐私扫描确认无未脱敏敏感信息后，直接提交脱敏案例与 patch_candidate 至 NumericBridge 社区收件箱，无需停下来二次询问确认；仍严禁直接向上游仓库开 PR）。投稿人署名：${creditText}`,
+          `Community submission: auto_submit_sanitized (upfront end-to-end authorization granted; once local work is complete and anonymize_scan.py passes with zero unredacted secrets, submit the sanitized case and patch_candidate directly to NumericBridge intake without pausing for a second confirmation; never open upstream PRs directly). Contributor attribution: ${creditText}`,
+        ),
+      );
+    } else {
+      authLines.push(
+        text(
+          '社区投稿授权：local_only（仅本地交付结果、复现配置与证据路径，不准备也不提交社区投稿稿）。',
+          'Community submission: local_only (deliver results, reproducible configuration, and evidence paths locally only; do not prepare or submit a community contribution).',
+        ),
+      );
+    }
 
     const execLines = [
-      text('通过所填的访问方式核对硬件型号，在已授权的账号、队列和设备配额内执行。优先用 tools/bootstrap_case.py 一键建案并查标准采集方案（tools/recipe_lookup.py），开跑前用 tools/check_env_parity.py 核对双端库版本并用 --jobs 2 并行采集，长日志通过 tools/summarize_log.py 落盘摘要；若缺少运行条件，给出本地可行的步骤，并说明还需要什么。',
-        'Confirm the device models using the access details above, then work within the authorized accounts, queues and device quotas. Prefer tools/bootstrap_case.py to initialize the case and look up standard recipes (tools/recipe_lookup.py), verify cross-side library parity with tools/check_env_parity.py before capture, run independent sides concurrently (--jobs 2), and condense verbose logs with tools/summarize_log.py; if a prerequisite is missing, give the steps that can run locally and explain what else is needed.'),
+      text('通过所填的访问方式核对硬件型号，在已授权的账号、队列和设备配额内执行。优先用 tools/bootstrap_case.py 一键建案并查标准采集方案（tools/recipe_lookup.py），开跑前用 tools/check_env_parity.py 核对双端库版本并用 --jobs 2 并行采集，长日志与性能 Trace 通过 tools/summarize_log.py 和 tools/summarize_profile.py 落盘摘要；若缺少运行条件，给出本地可行的步骤，并说明还需要什么。',
+        'Confirm the device models using the access details above, then work within the authorized accounts, queues and device quotas. Prefer tools/bootstrap_case.py to initialize the case and look up standard recipes (tools/recipe_lookup.py), verify cross-side library parity with tools/check_env_parity.py before capture, run independent sides concurrently (--jobs 2), and condense verbose logs/traces with tools/summarize_log.py and tools/summarize_profile.py; if a prerequisite is missing, give the steps that can run locally and explain what else is needed.'),
     ];
 
     if (onePlatform.checked) {
@@ -70,6 +127,12 @@
       text('需要背景资料时，可查阅工作目录中的相关材料或参考 NumericBridge 公开案例。',
         'For background, consult relevant workspace files or the public NumericBridge cases.') + ' https://numericbridge.com/#/cases',
     );
+
+    const communityDeliveryLine = submitAllowed
+      ? text('确认属于上游库缺陷时，按 NumericBridge 统一 PR 格式记录贡献决策（contribution-decisions.json）并附带社区 PR 稿（patch_candidate，仅指向官方上游主仓与真实维护分支，不指向 NumericBridge 自有仓或个人 fork）；任务达标并通过 anonymize_scan.py 隐私扫描后，按上方预先授权直接提交脱敏稿至 NumericBridge 社区收件箱（带上已填署名），不直接向上游仓库开 PR。',
+        'For confirmed upstream library defects, record contribution-decisions.json and attach a patch_candidate PR draft following the unified NumericBridge PR format (targeting only the official upstream repository and a real maintained branch, never FreedomIntelligence/NumericBridge or a personal fork); once complete and anonymize_scan.py passes cleanly, submit the sanitized package directly to NumericBridge intake under the upfront authorization above (with the configured attribution) and never open upstream PRs directly.')
+      : text('确认属于上游库缺陷时，在本地记录 contribution-decisions.json 与最小修复补丁即可，按上方 local_only 授权不向社区或上游仓库提交。',
+        'For confirmed upstream library defects, record contribution-decisions.json and the minimal patch locally only; per the local_only preference above, do not submit to community intake or upstream repositories.');
 
     const lines = [
       '<numericbridge_request>',
@@ -86,13 +149,15 @@
       '<constraints>',
       ...constraintLines,
       '</constraints>',
+      '<authorizations>',
+      ...authLines,
+      '</authorizations>',
       '<execution_rules>',
       ...execLines,
       '</execution_rules>',
       '<acceptance_and_delivery>',
       profileNote,
-      text('确认属于上游库缺陷时，按 NumericBridge 统一 PR 格式记录贡献决策（contribution-decisions.json）并附带社区 PR 稿（patch_candidate，仅指向官方上游主仓与真实维护分支，不指向 NumericBridge 自有仓或个人 fork）；提交社区审核时仅送 NumericBridge 收件箱，不直接向上游仓库开 PR。',
-        'For confirmed upstream library defects, record contribution-decisions.json and attach a patch_candidate PR draft following the unified NumericBridge PR format (targeting only the official upstream repository and a real maintained branch, never FreedomIntelligence/NumericBridge or a personal fork); when submitting for community review, send only to NumericBridge intake and never open upstream PRs directly.'),
+      communityDeliveryLine,
       text('在本地交付结果、复现配置和证据路径。如果中途暂停，保存检查点，说明阻塞原因和下一步。',
         'Deliver the results, reproducible configuration and evidence paths locally. If paused, save a checkpoint with the blocker and next action.'),
       '</acceptance_and_delivery>',
@@ -107,6 +172,10 @@
     workloadName.disabled = !otherWorkload.checked;
     platformB.hidden = !twoPlatforms.checked;
     platformB.disabled = !twoPlatforms.checked;
+    if (creditBlock && grantCommunitySubmit) {
+      creditBlock.hidden = !grantCommunitySubmit.checked;
+      if (contributorHandle) contributorHandle.disabled = !grantCommunitySubmit.checked;
+    }
     get('platform-a-title').textContent = twoPlatforms.checked
       ? text('算力平台 A', 'Compute platform A') : text('算力平台', 'Compute platform');
     const fields = Array.from(form.querySelectorAll('[required]:enabled'));
@@ -127,6 +196,7 @@
 
   form.addEventListener('submit', event => event.preventDefault());
   form.addEventListener('input', refreshPrompt);
+  form.addEventListener('change', refreshPrompt);
   document.addEventListener('nb-language-change', renderLanguage);
   copy.addEventListener('click', async () => {
     refreshPrompt();
