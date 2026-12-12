@@ -34,7 +34,7 @@
     if(values.hardware){const platforms=hardwarePlatforms(values.hardware,index);if(platforms.length!==1)throw new Error('Choose one target hardware platform');values.hardware=platforms[0];}
     if(values.version&&!values.library)throw new Error('version requires library');
     if(values.model_size&&!values.model)throw new Error('model_size requires model');
-    if(values.task&&!['inference','sft','rl'].includes(values.task))throw new Error('Unsupported task');
+    if(values.task&&!['inference','sft','rl','diffusion'].includes(values.task))throw new Error('Unsupported task');
     return values;
   }
   function differences(config,request,ignoreVersion=false){
@@ -53,8 +53,16 @@
   function caseResult(row,configs,diff=[]){
     const recordIds=new Set(configs.map(c=>c.record.id));
     return {id:row.id,title:row.title,category:row.category,scope:row.scope,content:clone(row.content||{}),source:clone(row.source),evidence:clone(row.evidence),
-      configurations:configs.map(configuration),issues:clone(row.issues.filter(i=>i.record_ids.some(id=>recordIds.has(id)))),
+      configurations:configs.map(configuration),issues:clone(row.issues.filter(i=>!i.record_ids?.length||i.record_ids.some(id=>recordIds.has(id)))),
       solutions:clone(row.solutions),differences:diff};
+  }
+  function matchRank(row){
+    const solutions=row.solutions||[];
+    const hasVerified=solutions.some(s=>s.verification_summary||s.verification_ids?.length||s.solution_type==='upgrade');
+    const hasSolution=solutions.length>0;
+    const hasConfirmed=(row.issues||[]).some(i=>i.classification==='confirmed-defect');
+    const latestDate=Math.max(0,...(row.configurations||[]).map(c=>Number((c.date||'').replace(/-/g,''))||0));
+    return [hasVerified?0:hasSolution?1:2,hasConfirmed?0:1,-latestDate,row.id];
   }
   function search(index,request,options={}){
     if(index?.kind!=='numericbridge-search-index'||index.schema_version!==1||index.policy_version!==2)throw new Error('Unsupported search metadata');
@@ -86,8 +94,10 @@
         }
       }
     }
+    const compareTuple=(a,b)=>{for(let i=0;i<a.length;i++){const c=cmp(a[i],b[i]);if(c)return c;}return 0;};
+    matches.sort((a,b)=>compareTuple(matchRank(a),matchRank(b)));
     const order=o=>[o.candidate_id?0:1,-Number((o.configuration.date||'').replace(/-/g,'')||0),o.configuration.record.id,o.configuration.id,o.candidate_id||'',o.case_id];
-    const compare=(a,b)=>{const aa=order(a),bb=order(b);for(let i=0;i<aa.length;i++){const c=cmp(aa[i],bb[i]);if(c)return c;}return 0;};
+    const compare=(a,b)=>compareTuple(order(a),order(b));
     const distinct=rows=>{const found=new Map();for(const row of rows.sort(compare)){const id=JSON.stringify([row.configuration.id,row.candidate_id]);if(!found.has(id))found.set(id,row);}return [...found.values()];};
     const exactChoices=distinct(choices),otherChoices=distinct(alternatives),recommendations=exactChoices.length?exactChoices:allow_alternatives?otherChoices:[];
     if(missing.length)gaps.add('missing-required-input');else if(!configurationCount)gaps.add('no-matching-configuration');else if(!recommendations.length)gaps.add('insufficient-recommendation-evidence');

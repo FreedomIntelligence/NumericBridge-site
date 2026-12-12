@@ -280,11 +280,39 @@
   }
   let loading;
   let solutionResultIndex;
+  let upstreamStatusCache;
   const solutionEvidence=new Map();
   async function fetchCaseData(path) {
     const response=await fetch('./'+path,{cache:'no-cache'});
     if(!response.ok)throw new Error('HTTP '+response.status);
     return response;
+  }
+  function loadUpstreamByCase() {
+    if(upstreamStatusCache)return upstreamStatusCache;
+    upstreamStatusCache=Promise.all([
+      fetchCaseData('data/upstream.json').then(r=>r.json()).catch(()=>null),
+      fetchCaseData('data/public-pr-status.json').then(r=>r.json()).catch(()=>null),
+    ]).then(([up,prStatus])=>{
+      const map=new Map();
+      const prs=prStatus?.pull_requests||{};
+      const eventsById=new Map();
+      for(const ev of (up?.events||[])){
+        if(!eventsById.has(ev.contribution_id))eventsById.set(ev.contribution_id,[]);
+        eventsById.get(ev.contribution_id).push(ev);
+      }
+      for(const c of (up?.contributions||[])){
+        if(!c?.case_id)continue;
+        const live=prs[c.url]?.state||prs[(c.url||'').toLowerCase()]?.state;
+        const evs=eventsById.get(c.id)||[];
+        const base=live||evs.at(-1)?.status||'open';
+        const ti=c.tracking_issue;
+        const state=base==='closed'&&ti&&ti.state==='open'?'issue_review':base==='submitted'?'open':base;
+        if(!map.has(c.case_id))map.set(c.case_id,[]);
+        map.get(c.case_id).push({state,url:c.url,number:c.number,project:c.project,repository:c.repository,tracking_issue:ti||null});
+      }
+      return map;
+    }).catch(()=>new Map());
+    return upstreamStatusCache;
   }
   function loadSolutionResults() {
     return solutionResultIndex??=(fetchCaseData('data/solution-results.json').then(response=>response.json())
@@ -437,7 +465,7 @@
     const order = [...choiceGroups.hardware.map(([key]) => key),'other'];
     return {
       hardware: order.flatMap(key => hardware.has(key) ? [hardware.get(key)] : []),
-      frameworks: Object.fromEntries(['inference','sft','rl'].map(task =>
+      frameworks: Object.fromEntries(['inference','sft','rl','diffusion'].map(task =>
         [task,unique(configs.filter(c => c.tasks.includes(task)).flatMap(c => c.frameworks))]))
     };
   }
@@ -453,9 +481,12 @@
     root._lifecycleCleanup=()=>{root._lifecycleRequest=null;};
     root.innerHTML=`<div class="wrap lc-page"><header class="lc-intro"><h1 class="work-title"><span class="work-title-mark">${icon('book')}</span><span>${tx('精度案例库','Precision Case Library')}</span></h1><a class="link" href="#/records">${tx('查看全部记录','Browse all records')} →</a></header>
       <div class="lc-discovery lc-skeleton" aria-busy="true"><div class="lc-demand" aria-hidden="true"><i></i><i></i><i></i></div><div class="lc-problems"><p role="status">${tx('正在准备配置和案例索引…','Preparing configurations and the case index…')}</p><div aria-hidden="true"><i></i><i></i></div></div></div></div>`;
-    let index,acknowledgments=[],refreshCredits;
+    let index,acknowledgments=[],refreshCredits,upstreamByCase=new Map(),refreshUpstream;
     loadAcknowledgments().then(entries=>{
       if(active()&&Array.isArray(entries)){acknowledgments=entries;refreshCredits?.();}
+    }).catch(()=>{});
+    loadUpstreamByCase().then(map=>{
+      if(active()&&map instanceof Map){upstreamByCase=map;refreshUpstream?.();}
     }).catch(()=>{});
     try {index=await loadIndex();} catch(error) {
       if(!mounting())return;
@@ -514,8 +545,8 @@
     if(!requested&&!hash.q.size)resetFilters();
     const labels={hardware:tx('硬件平台','Hardware'),model:tx('模型','Model'),model_size:tx('参数量','Parameter count'),library:tx('框架','Framework'),task:tx('任务','Task'),version:tx('框架版本','Framework version')};
     const selectorKeys=['hardware','model','library','version'];
-    const frameworkGroups=[['sft',tx('训练','Training')],['inference',tx('推理','Inference')],['rl','RL']];
-    const taskLabel=value=>({inference:tx('推理','Inference'),sft:'SFT',rl:'RL'}[value]||value);
+    const frameworkGroups=[['sft',tx('训练','Training')],['inference',tx('推理','Inference')],['rl','RL'],['diffusion',tx('扩散/视频','Diffusion')]];
+    const taskLabel=value=>({inference:tx('推理','Inference'),sft:'SFT',rl:'RL',diffusion:tx('扩散/视频','Diffusion')}[value]||value);
     const display=(field,value)=>field==='model'&&value==='unclassified'?tx('未分类','Unclassified'):
       field==='model_size'?({tiny:tx('Tiny / 自定义','Tiny / custom'),unknown:tx('未记录','Not recorded')}[value]||
         (/^\d+$/.test(value)?new Intl.NumberFormat().format(BigInt(value)):value)):value;
@@ -885,26 +916,75 @@
       selectedSolutionId=requestedSolution?.id||'';
       let selectedSolution=requestedSolution||solutionRows[0],groups=[],pending=bindings.length>0;
       let failedVerifications=new Set();
+      const searchCase=index.search?.cases?.find(sc=>sc.id===c.row.id);
+      const searchSolutionsById=new Map((searchCase?.solutions||[]).map(s=>[s.id,s]));
+      const searchIssuesById=new Map((searchCase?.issues||[]).map(i=>[i.id,i]));
+      const upstreamStatusFor=(solution,searchSol)=>{
+        const sd=solution.details||{};
+        const stype=sd.solution_type;
+        const us=searchSol?.upstream_status;
+        const fixedIn=us?.fixed_in||sd.upstream?.fixed_in||(stype==='upgrade'?(sd.target?.version||sd.target?.commit):null);
+        const casePrs=upstreamByCase.get(c.row.id)||[];
+        const targetRepo=(sd.target?.library||'').toLowerCase();
+        const matchedPr=casePrs.find(p=>targetRepo&&(p.repository||'').toLowerCase()===targetRepo)||casePrs[0]||null;
+        if(stype==='upgrade'||us?.fixed_upstream||matchedPr?.state==='merged'){
+          const ver=fixedIn?tx(`（${fixedIn}）`,` (${fixedIn})`):'';
+          return {tone:'fixed',text:tx(`官方已修复${ver}`,`Fixed upstream${ver}`),
+            link:matchedPr?.state==='merged'?{href:matchedPr.url,label:`${matchedPr.project} ${matchedPr.number}`}:null};
+        }
+        if(matchedPr?.state==='issue_review'){
+          const ti=matchedPr.tracking_issue;
+          return {tone:'review',text:tx('上游 Issue 审核中 · 暂用社区方案','Issue triage · Community fix'),
+            link:ti?{href:ti.url,label:`Issue ${ti.number}`}:null};
+        }
+        if(matchedPr?.state==='open'){
+          return {tone:'review',text:tx('上游 PR 审核中 · 暂用社区方案','Upstream PR open · Community fix'),
+            link:{href:matchedPr.url,label:`${matchedPr.project} ${matchedPr.number}`}};
+        }
+        if(stype==='configuration'||stype==='numerical-policy'){
+          return {tone:'unfixed',text:tx('上游暂未修复 · 推荐配置方案','Not fixed upstream · Recommended config'),link:null};
+        }
+        return {tone:'unfixed',text:tx('上游暂未修复 · 社区方案','Not yet fixed upstream · Community fix'),link:null};
+      };
+      const renderUpstreamPill=u=>{
+        if(!u)return '';
+        const link=u.link?` <a class="lc-upstream-link" href="${esc(u.link.href)}" target="_blank" rel="noopener">${esc(u.link.label)} ↗</a>`:'';
+        return `<span class="lc-upstream-pill lc-upstream-${u.tone}">${esc(u.text)}${link}</span>`;
+      };
       const solutionDetails=new Map(solutionRows.map(solution=>{
         const sd=solution.details,copy=description('candidate',solution),action=solutionAction(sd);
+        const searchSol=searchSolutionsById.get(solution.id);
+        const v5Ver=searchSol?.verification_summary||null;
         const checks=linkedVerifications(solution),outcomes=new Set(checks.map(v=>v.details.outcome));
         if(sd.decision==='not-selected')outcomes.add('not-adopted');
         if(sd.decision==='selected-for-further-study')outcomes.add('further-testing');
-        if(!checks.length)outcomes.add(sd.evidence_level==='source-inspected'?'not-runtime-tested':'no-verification');
-        return [solution.id,{title:copy.title||action,summary:copy.summary||(copy.title!==action?action:''),checks,outcomes}];
+        if(v5Ver?.patched?.verdict==='pass'){
+          outcomes.add('scoped-checks-passed');
+        }else if(!checks.length){
+          outcomes.add(sd.evidence_level==='source-inspected'?'not-runtime-tested':'no-verification');
+        }
+        const summary=copy.summary||searchSol?.change||(copy.title!==action?action:'');
+        return [solution.id,{title:copy.title||action,summary,checks,outcomes,searchSol,v5Ver}];
       }));
       const renderSolution=(solution,single=false)=>{
-        const {title,summary,checks,outcomes}=solutionDetails.get(solution.id);
+        const {title,summary,checks,outcomes,searchSol,v5Ver}=solutionDetails.get(solution.id);
         const matched=groups.flatMap(({label,columns})=>columns.filter(col=>col.solution.id===solution.id).map(col=>({label,
           verification:col.verification.id,metrics:col.metrics.map((metric,i)=>({...metric,peers:columns.map(peer=>peer.metrics[i].after)}))})));
         const replaced=new Set(matched.map(result=>result.verification));
-        const measurements=[...matched,...effects.filter(e=>e.solution.id===solution.id&&!replaced.has(e.verification.id)).map(({record,metrics})=>({metrics,label:environmentLabel(c.configurations.find(config=>config.kind==='repair'&&config.recordId===record.id))}))];
-        const results=measurements.map(({label,metrics})=>`<div class="lc-solution-measurements"><p>${esc(label)}</p><div class="lc-metrics">${metrics.map(renderMetric).join('')}</div></div>`).join('');
+        const v5Measurements=v5Ver?.metrics?.length?[{
+          label:[v5Ver.scope,v5Ver.execution==='native'?tx('原生复验','Native verification'):v5Ver.execution==='offline'?tx('离线回归','Offline regression'):''].filter(Boolean).join(' · '),
+          metrics:v5Ver.metrics.map(m=>({label:m.id,unit:m.unit,before:m.before,after:m.after,peers:[]})),
+          verdictNote:[v5Ver.baseline?.summary?`${tx('修复前：','Before: ')}${v5Ver.baseline.summary}`:'',
+            v5Ver.patched?.summary?`${tx('修复后：','After: ')}${v5Ver.patched.summary}`:''].filter(Boolean).join(' → ')
+        }]:[];
+        const measurements=[...matched,...effects.filter(e=>e.solution.id===solution.id&&!replaced.has(e.verification.id)).map(({record,metrics})=>({metrics,label:environmentLabel(c.configurations.find(config=>config.kind==='repair'&&config.recordId===record.id))})),...v5Measurements];
+        const results=measurements.map(({label,metrics,verdictNote})=>`<div class="lc-solution-measurements">${label?`<p>${esc(label)}</p>`:''}${verdictNote?`<p class="lc-v5-verdict">${esc(verdictNote)}</p>`:''}<div class="lc-metrics">${metrics.map(renderMetric).join('')}</div></div>`).join('');
         const status=checks.some(v=>failedVerifications.has(v.id))?tx('部分实测结果暂不可用','Some measured results are unavailable'):
           !results?(checks.length&&pending?tx('正在读取结果…','Loading results…'):
             outcomes.has('not-runtime-tested')?verificationLabels['not-runtime-tested']:tx('暂无实测指标','No measured metrics available')):'';
         const reports=checks.map((check,i)=>`<a class="lc-entry-action" href="${esc(reportLink(c,'verification',check.id,reportFilters,issueId,solution.id))}">${tx('查看复验明细','View verification details')}${checks.length>1?` ${i+1}`:''} ${icon('arrow')}</a>`).join('');
-        const badges=single&&outcomes.size?`<span class="lc-verification-list">${[...outcomes].map(verificationBadge).join('')}</span>`:'';
+        const upstreamPill=renderUpstreamPill(upstreamStatusFor(solution,searchSol));
+        const badges=`<span class="lc-verification-list">${upstreamPill}${single&&outcomes.size?[...outcomes].map(verificationBadge).join(''):''}</span>`;
         const desc=single&&summary?`<p class="lc-solution-summary">${esc(summary)}</p>`:'';
         return {
           header:`<div class="lc-solution-head-wrap"><div class="lc-solution-head"><div class="lc-solution-title-group"><h4 id="lc-selected-solution">${esc(title)}</h4>${badges}</div>${reports}</div>${desc}</div>`,
@@ -937,13 +1017,20 @@
       const result=summaries.length||comparisonLinks?`<section class="lc-section"><h3>${tx('评测结果','Evaluation results')}</h3>${summaries.map(text=>`<p>${esc(text)}</p>`).join('')}${comparisonLinks?`<ul class="lc-report-links">${comparisonLinks}</ul>`:''}</section>`:'';
       const issueSection=issues.length?`<section class="lc-section"><h3><span>${tx('问题','Issues')}</span></h3>${issues.map(issue=>{
         const text=description('issue',issue),r=resolutionRows.find(row=>row.issue.id===issue.id);
-        return `<div class="lc-issue">${r?resolutionBadge(r.resolution):''}<h4>${esc(text.title)}</h4>${text.summary?`<p>${esc(text.summary)}</p>`:''}</div>`;
+        const searchIss=searchIssuesById.get(issue.id);
+        const summary=text.summary||searchIss?.observed||'';
+        return `<div class="lc-issue">${r?resolutionBadge(r.resolution):''}<h4>${esc(text.title)}</h4>${summary?`<p>${esc(summary)}</p>`:''}</div>`;
       }).join('')}</section>`:'';
       const thanks=()=>acknowledgments.filter(row=>row.case_id===c.row.id&&['nickname','github'].includes(row.mode)).map(row=>`<p class="lc-detail-scope">${tx('感谢','Thanks to')} ${creditName(row)}${tx('：',': ')}${esc(row.contribution[options.lang==='en'?'en':'zh'])}</p>`).join('');
       detail.innerHTML=`<header class="lc-detail-head"><h2 id="lc-case-title" tabindex="-1">${esc(copy.title)}</h2>${focused?resolutionBadge(focused.resolution):''}</header>${copy.summary?`<p class="lc-detail-scope">${esc(copy.summary)}</p>`:''}${thanks()}${issueSection}${solutionSection}${result}${configurations||request}`;
       const creditAnchor=copy.summary?detail.firstElementChild.nextElementSibling:detail.firstElementChild;
       refreshCredits=()=>{if(dialog.open&&location.hash===detailHash&&creditAnchor.isConnected)creditAnchor.insertAdjacentHTML('afterend',thanks());};
       const body=detail.querySelector('#lc-solution-result');
+      refreshUpstream=()=>{
+        if(!dialog.open||location.hash!==detailHash||!body?.isConnected||!selectedSolution)return;
+        const {header}=renderSolution(selectedSolution,singleSolution);
+        if(body.firstElementChild)body.firstElementChild.outerHTML=header;
+      };
       const buttons=[...detail.querySelectorAll('[data-pick-solution]')];
       for(const button of buttons)button.onclick=()=>{
         if(button.dataset.pickSolution===selectedSolution.id)return;
