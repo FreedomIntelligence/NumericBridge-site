@@ -4372,15 +4372,28 @@ function upPublicRow(c) {
 function upCurrentStatus(c) {
   // A release is independent of the forge's PR lifecycle and stays separately verified.
   if (c.status === "released") return "released";
-  const live = upPublicRow(c)?.state;
+  const row = upPublicRow(c);
+  const live = row?.state;
   // A published merge cannot be undone; an older forge snapshot can lag it.
   const effective = (!live || (c.state === "merged" && live !== "merged")) ? c.status : live;
-  if (effective === "closed" && c.tracking_issue?.state === "open") return "issue_review";
+  if (effective === "closed") {
+    if (c.tracking_issue?.state === "open") return "issue_review";
+    if (c.closed_disposition === "closed_superseded") return "closed_superseded";
+    if (c.closed_disposition === "closed_retained" || c.case_id) return "closed_retained";
+    return "closed";
+  }
+  if (effective === "open") {
+    if (row?.checks === "failing" || c.lifecycle_phase === "changes_requested") return "changes_requested";
+    if (c.lifecycle_phase === "approved") return "approved";
+    if (c.lifecycle_phase === "in_discussion") return "in_discussion";
+  }
   return effective;
 }
 function upCurrentState(c) {
   const status = upCurrentStatus(c);
-  return status === "released" ? "merged" : ["merged", "closed"].includes(status) ? status : "review";
+  if (status === "released" || status === "merged") return "merged";
+  if (["closed", "closed_retained", "closed_superseded"].includes(status)) return "closed";
+  return "review";
 }
 function upCounts() {
   const counts = { total: UPSTREAM.contributions.length, merged: 0, review: 0, closed: 0 };
@@ -4388,11 +4401,25 @@ function upCounts() {
   return counts;
 }
 function upStatusLabel(status) {
-  return ({ released: tx("已发布", "Released"), merged: tx("已合并", "Merged"), closed: tx("已关闭", "Closed"), draft: tx("草稿", "Draft"), submitted: tx("已提交", "Submitted"), issue_review: tx("Issue 审核中", "Issue triage") })[status] || tx("审核中", "Open");
+  return ({
+    released: tx("已发布", "Released"),
+    merged: tx("已合并", "Merged"),
+    approved: tx("维护者已批准", "Approved"),
+    changes_requested: tx("待修改处理", "Action needed"),
+    in_discussion: tx("评审互动中", "In discussion"),
+    draft: tx("草稿", "Draft"),
+    submitted: tx("已提交", "Submitted"),
+    issue_review: tx("Issue 审核中", "Issue triage"),
+    closed_retained: tx("社区方案保留", "Retained in cases"),
+    closed_superseded: tx("主干已生效", "Fixed on main"),
+    closed: tx("已关闭", "Closed"),
+  })[status] || tx("等待评审", "Open");
 }
 function upBadge(c) {
   const status = upCurrentStatus(c);
-  const tone = ["merged", "released"].includes(status) ? " ok" : status === "closed" ? "" : " warn";
+  const tone = ["merged", "released", "approved", "closed_retained"].includes(status)
+    ? " ok"
+    : ["closed", "closed_superseded"].includes(status) ? "" : " warn";
   return `<span class="badge${tone}"><i></i>${upStatusLabel(status === "submitted" ? "open" : status)}</span>`;
 }
 function upPublicTime(ms) {
@@ -4435,24 +4462,41 @@ if (typeof document !== "undefined") {
 function upTimeline(c) {
   const status = upCurrentStatus(c);
   const closed = status === "closed";
+  const retained = status === "closed_retained";
+  const superseded = status === "closed_superseded";
   const issueReview = status === "issue_review";
   const merged = status === "merged" || status === "released";
   const released = c.status === "released";
   const md = d => d ? d.slice(5) : "—";
+  const reviewLabel = status === "approved" ? upStatusLabel("approved")
+    : status === "changes_requested" ? upStatusLabel("changes_requested")
+    : status === "in_discussion" ? upStatusLabel("in_discussion")
+    : status === "draft" ? upStatusLabel("draft")
+    : tx("等待评审", "Review");
   const steps = issueReview ? [
     { label: tx("发现", "Found"), date: md(c.discovered_at), cls: c.discovered_at ? "done" : "" },
     { label: tx("Issue 审核", "Issue triage"), date: c.tracking_issue?.number || "—", cls: "now" },
     { label: tx("重开 PR", "Reopen PR"), date: tx("待确认", "Pending"), cls: "" },
     { label: tx("发布", "Released"), date: tx("待版本", "Pending"), cls: "" },
+  ] : retained ? [
+    { label: tx("发现", "Found"), date: md(c.discovered_at), cls: c.discovered_at ? "done" : "" },
+    { label: tx("提交上游", "Submitted"), date: md(c.submitted_at), cls: c.submitted_at ? "done" : "" },
+    { label: tx("上游暂未采纳", "Not adopted"), date: md(c.closed_at), cls: "closed" },
+    { label: tx("案例库保留", "Retained"), date: tx("可检索复用", "Available"), cls: "done" },
+  ] : superseded ? [
+    { label: tx("发现", "Found"), date: md(c.discovered_at), cls: c.discovered_at ? "done" : "" },
+    { label: tx("提交上游", "Submitted"), date: md(c.submitted_at), cls: c.submitted_at ? "done" : "" },
+    { label: tx("旧分支停维", "Branch EOL"), date: md(c.closed_at), cls: "closed" },
+    { label: tx("主干已生效", "On main"), date: tx("可升级", "Upgrade"), cls: "done" },
   ] : [
     { label: tx("发现", "Found"), date: md(c.discovered_at), cls: c.discovered_at ? "done" : "" },
     { label: tx("提交", "Submitted"), date: md(c.submitted_at), cls: c.submitted_at ? "done" : "" },
     closed
       ? { label: tx("已关闭", "Closed"), date: md(c.closed_at), cls: "closed" }
-      : { label: merged ? upStatusLabel("merged") : status === "draft" ? upStatusLabel("draft") : tx("审核中", "Review"), date: merged ? md(c.merged_at) : (c.state === "review" && c.observed_at ? tx(`核对 ${md(c.observed_at)}`, `seen ${md(c.observed_at)}`) : "—"), cls: merged ? "done" : "now" },
+      : { label: merged ? upStatusLabel("merged") : reviewLabel, date: merged ? md(c.merged_at) : (c.state === "review" && c.observed_at ? tx(`核对 ${md(c.observed_at)}`, `seen ${md(c.observed_at)}`) : "—"), cls: (merged || status === "approved") ? "done" : "now" },
     { label: tx("发布", "Released"), date: released ? (c.release_tag || md(c.released_at)) : closed ? "—" : tx("待版本", "Pending"), cls: released ? "done" : "" },
   ];
-  const currentIdx = status === "released" ? 3 : issueReview ? 1 : 2;
+  const currentIdx = (status === "released" || retained || superseded) ? 3 : issueReview ? 1 : 2;
   return `<ol class="up-tl" aria-label="${tx("状态进度", "Status timeline")}">${steps.map((s, i) => `<li class="up-st ${s.cls}"${i === currentIdx ? ' aria-current="step"' : ""}><span class="up-st-dot" aria-hidden="true"></span>${esc(s.label)}<span class="up-st-d">${esc(s.date)}</span></li>`).join("")}</ol>`;
 }
 function upMetricCardHtml(m, headline) {
@@ -4627,7 +4671,7 @@ RENDER.upstream = function renderUpstream(h) {
       ["", tx("全部", "All"), c.total],
       ["merged", tx("已合并", "Merged"), c.merged],
       ["review", tx("审核中", "Open"), c.review],
-      ["closed", tx("已关闭", "Closed"), c.closed],
+      ["closed", tx("已归档", "Archived"), c.closed],
     ];
     const projCounts = Object.fromEntries(UPSTREAM.projects.map(p => [p, UPSTREAM.contributions.filter(x => x.project === p).length]));
     byId("v-upstream").innerHTML = `<div class="wrap cmp-page up-page">
