@@ -1,49 +1,46 @@
 # NumericBridge Site
 
-Static frontend for [numericbridge.com](https://numericbridge.com/). This
-repository contains HTML, JavaScript, CSS and image assets. Published record,
-evidence and search-index bytes are maintained separately in the
-[NumericBridge repository](https://github.com/FreedomIntelligence/NumericBridge).
-Do not copy the catalog or any private submissions into this repository.
+Static frontend for [numericbridge.com](https://numericbridge.com/) (HTML, JS, CSS, and static brand assets). Published catalog records, evidence, and search indexes live separately in the [server catalog](https://github.com/FreedomIntelligence/NumericBridge/blob/main/docs/community-storage.md) via [NumericBridge](https://github.com/FreedomIntelligence/NumericBridge)—**never** copy catalog data or private submissions into this repository.
 
-The hardware comparison page reads an optional, server-owned `GET /data/published-cases.json` roster. Schema version 1 includes `checked_at` (a timestamp), `generation` and `cases` (distinct published case IDs at the time of review). Populate it from published review decisions matched to the public index. The complete public catalog remains available when the roster cannot be read. Expanding a case resolves its paired measurements from the public evidence. On the hardware comparison page, **Show optimization effect** also shows per-case before/after readings from the published repair records and verified reports, with their original units and measurement scope.
+## Pages & runtime data contracts
 
-The canonical project's site build assembles a pinned version of this frontend
-with its published catalog. Keep relative data and evidence URLs same-origin.
-Frontend updates are deployed by updating the reviewed frontend revision in the
-canonical project. The public MCP and private review service deploy separately.
+| Page / Route | Data source & behavior |
+|---|---|
+| `index.html` (`#/`, `#/list`) | Overview, project results, comparison board, platform coverage, and measurement list |
+| `index.html#/cases` | Target selector, recommended configs, v5 comparison-backed issues, and verified/community solutions (`cases.js`, `cases.css`) |
+| `index.html#/report/<case-id>` | Measured report for a comparison or verification |
+| `index.html#/compare` | Hardware platform comparison; optionally reads `GET /data/published-cases.json` (schema v1: `checked_at`, `generation`, `cases`; degrades cleanly to full catalog if absent). **Show optimization effect** resolves per-case before/after readings with original units and scope. |
+| `index.html#/upstream` | Upstream PR/MR tracker with global refresh stamp, inline CI status pills, and Side Peek details. Optionally augments `upstream.json` via same-origin `GET /data/public-pr-status.json` (schema v1: UTC `refreshed_at`, `pull_requests` keyed by canonical GitHub PR URL with `state`, `checks`, `updated_at`, `fetched_at`; stale at ≥ 15 min; polls every 1 min while visible; matches published URLs only; never calls GitHub directly; missing/invalid snapshots leave published data intact). |
+| [submit.html](submit.html) | Local preview & confirmed upload of `draft-<sha256>.json` via same-origin `POST /v1/public-submissions` (`X-Draft-SHA256`) and receipt-scoped `GET /v1/public-submissions/{receipt_id}` (`Authorization: Bearer …`). Does not persist the secret token; downloaded receipt JSON must stay private. Receipt = queued for review, not published. |
+| [quickstart.html](quickstart.html) | Client-side agent prompt builder from the pinned NumericBridge Workflow template (including release pin, setup, and log-summary tips). |
+| `archive.html`, `rsi.html` | Evaluation/repair archives and RSI iteration summaries. |
 
-The Upstream Contributions cards and Side Peek can augment their published
-`upstream.json` records with an optional anonymous, same-origin `GET` of
-`/data/public-pr-status.json`. Schema version `1` uses a UTC `refreshed_at` and
-a `pull_requests` object keyed by canonical GitHub pull request URLs; each
-entry has `state`, `checks`, `updated_at`, and `fetched_at`. Only URLs already
-in the published contribution catalog can match. The snapshot is stale when
-either `refreshed_at` or the entry’s `fetched_at` is at least 15 minutes old.
-While the upstream page is visible, the browser checks for a new snapshot
-once per minute.
-Missing or invalid data leaves the published links, statuses, and history
-intact. The frontend never requests status directly from GitHub.
+**Shared component invariant**: When editing `repair-metrics.js`, keep `NumericBridge-admin/numericbridge_admin/repair_metrics.js` **byte-identical**.
 
-The [anonymous submission page](submit.html) accepts the original locally prepared
-`draft-<sha256>.json` for `https://numericbridge.com/v1/public-submissions`. It
-reviews the new anonymous draft locally and sends the exact file bytes plus
-`X-Draft-SHA256` only after confirmation. The site proxies same-origin
-`POST /v1/public-submissions` and `GET /v1/public-submissions/{receipt_id}`; the
-latter uses the receipt-scoped bearer token. The downloaded private receipt JSON
-contains the token; keep it private and do not commit or share it. The page does
-not persist the token. A receipt means queued for review, not published.
+## Deployment checklist
 
-[Quick Start](quickstart.html) builds a prompt locally from the public NumericBridge Workflow task template. It includes the workflow release, setup instructions and next steps for the user’s agent.
+- Keep all `data/` and `evidence/` requests same-origin relative URLs.
+- When deploying a new static release on production (`/opt/numericbridge-site/releases/<tag>`):
+  1. Create **both** catalog symlinks inside the new release dir **before** flipping `/opt/numericbridge-site/current`:
+     ```sh
+     ln -s /var/lib/numericbridge-catalog/current/site/data     "<release>/data"
+     ln -s /var/lib/numericbridge-catalog/current/site/evidence "<release>/evidence"
+     ```
+  2. Atomically switch `/opt/numericbridge-site/current` and verify HTTP `200` on `/`, `/data/search-index.json`, `/data/upstream.json`, `/quickstart.html`, and `/submit.html`.
+- Update `community/site/frontend-revision.txt` in `NumericBridge` when pinning a reviewed frontend revision. Public MCP and private admin services deploy independently.
 
-Run the frontend tests with `node --test *.test.cjs`.
+## Local tests
 
-To include Chrome interaction regressions, set `NUMERICBRIDGE_PREVIEW_URL`
-to the origin of a loopback preview serving the published data and rerun the
-same command. These suites use Playwright and restrict their requests to
-the local preview; submission writes are mocked. Optionally set
-`NUMERICBRIDGE_PLAYWRIGHT_MODULE` to an installed Playwright module path,
-`NUMERICBRIDGE_CHROME` to a Chrome executable, and `CASES_BASELINE_REF` to
-include the cases DOM comparison against an earlier revision.
+```sh
+node --test *.test.cjs
+```
 
-Public assets retain the attribution notices in [assets](assets/README.md).
+For Chrome/Playwright interaction regressions against a local loopback preview serving published data (network locked to preview; submission writes mocked):
+
+```sh
+NUMERICBRIDGE_PREVIEW_URL=http://127.0.0.1:8000 node --test *.test.cjs
+```
+
+Optional overrides: `NUMERICBRIDGE_PLAYWRIGHT_MODULE`, `NUMERICBRIDGE_CHROME`, and `CASES_BASELINE_REF` (DOM diff baseline for `#/cases`).
+
+Public asset attributions live in [assets/README.md](assets/README.md).
