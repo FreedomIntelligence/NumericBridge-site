@@ -242,7 +242,18 @@
     }
     const statusRank={fixed:0,partial:1,unresolved:2,unconfirmed:3};
     const classRank={'confirmed-defect':0,'numerical-discrepancy':1,'unconfirmed-hypothesis':2};
+    const canonicalLib=name=>choiceKey(index.search?.aliases?.library?.[choiceKey(name)]||name);
+    const wantedLib=filters.library?canonicalLib(filters.library):'';
+    const targetRank=row=>{
+      if(!wantedLib||!row.libraries.length)return 0;
+      const direct=row.libraries.some(name=>{
+        const short=String(name).split('/').at(-1);
+        return canonicalLib(name)===wantedLib||canonicalLib(short)===wantedLib;
+      });
+      return direct?0:1;
+    };
     return [...found.values()].map(row=>({...row,resolution:issueResolution(index,row)})).sort((a,b)=>
+      targetRank(a)-targetRank(b)||
       (statusRank[a.resolution.status]??9)-(statusRank[b.resolution.status]??9)||
       (classRank[a.issue.details.classification]??9)-(classRank[b.issue.details.classification]??9)||
       (b.config.date||'').localeCompare(a.config.date||'')||
