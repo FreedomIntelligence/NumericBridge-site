@@ -34,7 +34,7 @@
     if(values.hardware){const platforms=hardwarePlatforms(values.hardware,index);if(platforms.length!==1)throw new Error('Choose one target hardware platform');values.hardware=platforms[0];}
     if(values.version&&!values.library)throw new Error('version requires library');
     if(values.model_size&&!values.model)throw new Error('model_size requires model');
-    if(values.task&&!['inference','sft','rl','diffusion'].includes(values.task))throw new Error('Unsupported task');
+    if(values.task&&!['inference','sft','rl','diffusion','diffusion-train'].includes(values.task))throw new Error('Unsupported task');
     return values;
   }
   function differences(config,request,ignoreVersion=false){
@@ -64,6 +64,13 @@
     const latestDate=Math.max(0,...(row.configurations||[]).map(c=>Number((c.date||'').replace(/-/g,''))||0));
     return [hasVerified?0:hasSolution?1:2,hasConfirmed?0:1,-latestDate,row.id];
   }
+  function relatedRank(n,diff,row){
+    const solutions=row.solutions||[];
+    const hasVerified=solutions.some(s=>s.verification_summary||s.verification_ids?.length||s.solution_type==='upgrade');
+    const hasConfirmed=(row.issues||[]).some(i=>i.classification==='confirmed-defect');
+    const latestDate=Math.max(0,...(row.configurations||[]).map(c=>Number((c.date||'').replace(/-/g,''))||0));
+    return [n,diff.includes('library')?1:0,hasConfirmed?0:1,hasVerified?0:solutions.length?1:2,-latestDate,row.id];
+  }
   function search(index,request,options={}){
     if(index?.kind!=='numericbridge-search-index'||index.schema_version!==1||index.policy_version!==2)throw new Error('Unsupported search metadata');
     const {limit=20,offset=0,related_limit=0,include_workflows=false,allow_alternatives=false}=options;
@@ -77,7 +84,7 @@
       if(exact.length){matches.push(caseResult(row,exact));exact.flatMap(c=>c.recommendation_gaps).forEach(g=>gaps.add(g));}
       if(!exact.length&&related_limit){
         const ranked=row.configurations.map(c=>({config:c,diff:differences(c,normalized)})).filter(r=>r.diff.length).sort((a,b)=>a.diff.length-b.diff.length||cmp(a.config.id,b.config.id));
-        if(ranked.length&&ranked[0].diff.length<fields.filter(f=>normalized[f]).length&&core.filter(f=>ranked[0].diff.includes(f)).length<=1)related.push({n:ranked[0].diff.length,id:row.id,result:caseResult(row,[ranked[0].config],ranked[0].diff)});
+        if(ranked.length&&ranked[0].diff.length<fields.filter(f=>normalized[f]).length&&core.filter(f=>ranked[0].diff.includes(f)).length<=1)related.push({rank:relatedRank(ranked[0].diff.length,ranked[0].diff,row),result:caseResult(row,[ranked[0].config],ranked[0].diff)});
       }
       if(missing.length||row.category==='workflow-benchmark')continue;
       for(const config of row.configurations){
@@ -105,7 +112,7 @@
       status:missing.length?'needs-input':matches.length?'matched':configurationCount?'no-keyword-match':related.length?'related-only':'no-records',
       snapshot:{sources:clone(index.sources),policy_version:index.policy_version,observation_date:index.observation_date},
       configuration_case_count:configurationCount,total:matches.length,offset,limit,matches:matches.slice(offset,offset+limit),
-      related:matches.length?[]:related.sort((a,b)=>a.n-b.n||cmp(a.id,b.id)).slice(0,related_limit).map(r=>r.result),
+      related:matches.length?[]:related.sort((a,b)=>compareTuple(a.rank,b.rank)).slice(0,related_limit).map(r=>r.result),
       recommendation_status:recommendations.length?'available':missing.length?'needs-input':'insufficient-evidence',recommendation:recommendations[0]||null,
       recommendations:recommendations.slice(0,10),alternatives:otherChoices.slice(0,10),recommendation_gaps:recommendations.length?[]:[...gaps].sort()};
   }
