@@ -179,6 +179,64 @@ test('includes paired baseline-to-after metrics for non-stock patched and operat
   assert.deepEqual(result.cases[0].groups[0].pairs, [{id: 'mae', label: 'MAE', before: 0.25, after: 0.01, unit: 'nat'}]);
 });
 
+test('matches prefixed baseline/after IDs uniquely and includes verified v5 solution summaries', async () => {
+  const cPref = publicCase('prefixed-case');
+  const cV5 = publicCase('v5-case');
+  const evPref = {
+    id: 'ev-pref',
+    date: '2026-12-12',
+    execution_mode: 'patched',
+    summary: 'Patched NVIDIA H20Z replay',
+    baseline: {
+      verdict: 'fail',
+      summary: 'Stock H20Z failed',
+      metrics: [{id: 'target-logprob-mae', label: 'MAE', value: 0.2, unit: 'nat/token'}],
+    },
+    sides: [{id: 'a', hardware: 'NVIDIA H200'}],
+    comparisons: [{
+      id: 'cmp-1',
+      side_ids: ['a'],
+      metrics: [{id: 'scores-target-logprob-mae', label: 'Scores MAE', value: 0.01, unit: 'nat/token'}],
+    }],
+  };
+  const graph = {
+    entities: [cPref, cV5],
+    links: [edge('includes', cPref, {kind: 'comparison', id: 'ev-pref'})],
+  };
+  const searchMeta = {
+    cases: [{
+      id: 'v5-case',
+      configurations: [],
+      issues: [],
+      solutions: [{
+        id: 'v5-sol-1',
+        title: 'Cast CogVideoX latents to VAE dtype',
+        verification_summary: {
+          scope: 'NVIDIA H20Z decode',
+          baseline: {verdict: 'fail', summary: 'Failed in FP16'},
+          patched: {verdict: 'pass', summary: 'Passed in FP32'},
+          metrics: [{id: 'scaled-input-relative-l2', unit: 'ratio', before: 1.9e-4, after: 2.5e-8}],
+        },
+      }],
+    }],
+  };
+  const idx = buildIndex(graph, {evaluations: [evPref]}, {repairs: []}, searchMeta);
+  const reg = buildRepairRegister([], graph);
+  const h = harness(() => null);
+  const result = structuredClone(await h.collect(idx, reg, {lang: 'en'}));
+  assert.deepEqual([result.total, result.cases.length, result.unavailable], [2, 2, 0]);
+  const byId = new Map(result.cases.map(c => [c.id, c]));
+  assert.deepEqual(byId.get('prefixed-case').groups[0].pairs, [
+    {id: 'target-logprob-mae', label: 'Scores MAE', before: 0.2, after: 0.01, unit: 'nat/token'},
+  ]);
+  assert.doesNotMatch(byId.get('prefixed-case').groups[0].scope, /H20Z/i);
+  assert.equal(byId.get('v5-case').groups[0].title, 'Cast CogVideoX latents to VAE dtype');
+  assert.doesNotMatch(byId.get('v5-case').groups[0].scope, /H20Z/i);
+  assert.deepEqual(byId.get('v5-case').groups[0].pairs, [
+    {id: 'scaled-input-relative-l2', label: 'scaled-input-relative-l2', before: 1.9e-4, after: 2.5e-8, unit: 'ratio'},
+  ]);
+});
+
 // Set NUMERICBRIDGE_CATALOG_SITE to the frozen November 26 publication for this golden audit.
 const site = process.env.NUMERICBRIDGE_CATALOG_SITE;
 test('published catalog: 19 of 145 cases, 10 in means, exact examples for all nine additional cases', {skip: !site}, async () => {

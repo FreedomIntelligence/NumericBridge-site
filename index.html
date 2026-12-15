@@ -1532,12 +1532,12 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 </aside>
 <div class="tip" id="tip" role="tooltip"></div>
 
-<script src="./board-data.js?v=upstream-desc-v1"></script>
+<script src="./board-data.js?v=v5-repairs-v1"></script>
 <script src="./search.js?v=search-v6"></script>
 <script src="./cases.js?v=cases-ux-v1"></script>
 <script src="./comparison-case-evidence.js?v=1"></script>
 <script src="./comparison-register.js?v=shared-catalog-v2"></script>
-<script src="./comparison-effects-data.js?v=2"></script>
+<script src="./comparison-effects-data.js?v=3"></script>
 <script src="./comparison-effects-view.js?v=2"></script>
 <script src="./repair-metrics.js"></script>
 <script>
@@ -2533,24 +2533,32 @@ function renderHomeCoverage(target) {
 }
 function homeResultsHtml() {
   const totals = S.community;
-  const errPattern = /err|mae|rmse|abs|diff|nll|nat|kl|js|l2|gap|logprob|drift|div/i;
-  const reductions = [];
-  for (const r of (REPAIRS || [])) {
-    if (r.status !== "validated") continue;
-    let best = null;
-    for (const m of (r.validation?.metrics || [])) {
-      const b = m.before, a = m.after;
-      if (typeof b === "number" && Number.isFinite(b) && typeof a === "number" && Number.isFinite(a) && b > 0 && a >= 0 && a < b) {
-        if (errPattern.test(`${m.id || ""} ${m.label || ""} ${m.unit || ""}`)) {
-          const pct = (1 - a / b) * 100;
-          if (best === null || pct > best) best = pct;
+  let improvementCount = 0;
+  let avgReduction = null;
+  if (S.improvement && S.improvement.count > 0 && Number.isFinite(S.improvement.avg_reduction_pct)) {
+    improvementCount = S.improvement.count;
+    avgReduction = `${S.improvement.avg_reduction_pct.toFixed(1)}%`;
+  } else {
+    const errPattern = /err|mae|rmse|abs|diff|nll|nat|kl|js|l2|gap|logprob|drift|div/i;
+    const reductions = [];
+    for (const r of (REPAIRS || [])) {
+      if (r.status !== "validated") continue;
+      let best = null;
+      for (const m of (r.validation?.metrics || [])) {
+        const b = m.before, a = m.after;
+        if (typeof b === "number" && Number.isFinite(b) && typeof a === "number" && Number.isFinite(a) && b > 0 && a >= 0 && a < b) {
+          if (errPattern.test(`${m.id || ""} ${m.label || ""} ${m.unit || ""}`)) {
+            const pct = (1 - a / b) * 100;
+            if (best === null || pct > best) best = pct;
+          }
         }
       }
+      if (best !== null) reductions.push(best);
     }
-    if (best !== null) reductions.push(best);
+    improvementCount = reductions.length;
+    avgReduction = reductions.length
+      ? `${(reductions.reduce((s, v) => s + v, 0) / reductions.length).toFixed(1)}%` : null;
   }
-  const avgReduction = reductions.length
-    ? `${(reductions.reduce((s, v) => s + v, 0) / reductions.length).toFixed(1)}%` : null;
   const uc = UPSTREAM.counts || { total: 0, merged: 0, review: 0, closed: 0 };
   const projectCount = new Set((UPSTREAM.projects || []).map(p => String(p).trim().toLowerCase()).filter(Boolean)).size;
   const prNotes = [];
@@ -2568,9 +2576,9 @@ function homeResultsHtml() {
     { key: "cases", label: tx("已收录精度案例", "Precision cases"), value: totals && fmtInt(totals.cases), href: "#/cases" },
     { key: "issues", label: tx("已记录问题", "Recorded issues"), value: totals && fmtInt(totals.issues), href: "#/cases" },
     { key: "improvement", label: tx("平均误差下降", "Avg. error reduction"), value: avgReduction,
-      href: avgReduction && "#/compare",
-      note: avgReduction && tx(`基于 ${fmtInt(reductions.length)} 项已验证精度修复`,
-        `Across ${fmtInt(reductions.length)} validated precision fixes`) },
+      href: avgReduction && "#/repairs",
+      note: avgReduction && tx(`基于 ${fmtInt(improvementCount)} 项已验证精度修复`,
+        `Across ${fmtInt(improvementCount)} validated precision fixes`) },
     prStat,
   ];
   return `<section class="home-results" aria-labelledby="homeResultsTitle" data-ol="${tx("项目成果", "Project results")}"><h2 class="home-section-title" id="homeResultsTitle">${tx("项目成果", "Project results")}</h2>
@@ -2653,7 +2661,7 @@ RENDER.overview = function renderOverview() {
   if (v.firstElementChild) return;
   const withH = REPAIRS.filter(r => r.headline);
   const zeroed = withH.filter(r => r.headline.after === 0).length;
-  const lowerFinite = withH.filter(r => r.headline.better === "lower" && r.headline.after > 0);
+  const lowerFinite = withH.filter(r => r.headline.better === "lower" && r.headline.before > 0 && r.headline.after > 0 && r.headline.after < r.headline.before);
   const bestRp = lowerFinite.reduce((a, b) => (b.headline.before / b.headline.after > a.headline.before / a.headline.after ? b : a), lowerFinite[0]);
   const bestF = bestRp ? bestRp.headline.before / bestRp.headline.after : null;
   const investigating = REPAIRS.filter(r => r.status !== "validated").length;
@@ -5024,20 +5032,25 @@ function paintRepair(rp) {
     labelledBy: "dwRepairMetricsTitle",
   });
   const acc = v.acceptance && typeof v.acceptance === "object" ? Object.entries(v.acceptance).map(([k, x]) => `<span>${esc(k)}</span><span>${esc(typeof x === "object" ? JSON.stringify(x) : x)}</span>`).join("") : "";
-  const ev = (rp.evidence || []).filter(e => e.url && e.url !== "#").map(e => `<a href="https://satsuki2486441738.github.io/PrecisionRSI/${esc(e.url)}" target="_blank" rel="noopener">${esc(e.label || e.url)}<span>↗</span></a>`).join("");
+  const ev = (rp.evidence || []).filter(e => e.url && e.url !== "#").map(e => {
+    const raw = String(e.url || "");
+    const href = /^https?:\/\//i.test(raw) ? raw : /^evidence\//.test(raw) ? `./${raw}` : `https://satsuki2486441738.github.io/PrecisionRSI/${raw}`;
+    return `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(e.label || raw)}<span>↗</span></a>`;
+  }).join("");
   const env = rp.environment || {}, cov = v.coverage;
   byId("dwBody").innerHTML = `
     <div class="dw-repair-top">${repairStatus(rp)}<span>${esc(rp.model?.name || "")}</span></div>
     <h2 class="dw-title" id="dwTitle">${esc(rp.short)}</h2>
     ${twin ? `<div class="dw-sec"><h4 id="dwRepairMetricsTitle">${tx("实测结果", "Measured results")}</h4>${twin}</div>` : ""}
-    <div class="dw-sec"><h4>${tx("问题与方案", "Issue and approach")}</h4>${dl([["现象", esc(rp.problem?.summary || rp.problem?.observed)], ["触发", esc(rp.problem?.trigger)], ["位置", esc(rp.problem?.location), 1], ["成因", esc(typeof rp.cause === "string" ? rp.cause : rp.cause?.summary)], [candidate ? tx("候选方案", "Candidate approach") : tx("处理方案", "Approach"), esc(rp.repair?.summary)], ["上游", esc(rp.repair?.upstream_status)]])}</div>
+    <div class="dw-sec"><h4>${tx("问题与方案", "Issue and approach")}</h4>${dl([["现象", esc(rp.problem?.summary || rp.problem?.observed)], ["触发", esc(rp.problem?.trigger)], ["位置", esc(rp.problem?.location), 1], ["成因", esc(typeof rp.cause === "string" ? rp.cause : rp.cause?.summary)], [candidate ? tx("候选方案", "Candidate approach") : tx("处理方案", "Approach"), esc(rp.repair?.summary)], [tx("验证结果", "Verified outcome"), esc(rp.repair?.after_summary)], ["上游", esc(rp.repair?.upstream_status)]])}</div>
     <div class="dw-sec"><h4>${tx("验证范围", "Verification scope")}</h4>${dl([["范围", esc(v.scope)], ["覆盖", cov ? esc(`${fmtInt(cov.observed)} / ${fmtInt(cov.expected)} ${cov.unit || ""}`) : "", 1], ["检查", (v.checks || []).length ? foldList(v.checks, "检查", 160) : ""], ["未覆盖", list(v.remaining)]])}${acc ? `<div class="kv" style="margin-top:12px">${acc}</div>` : ""}</div>
     ${(rp.stages || []).length ? `<div class="dw-sec"><h4>验证路径</h4><div class="stages">${rp.stages.map((s, i) => `<div class="stage"><span>${String(i + 1).padStart(2, "0")}</span><div><b>${esc(s.name)}</b><p>${esc(s.result)}</p></div></div>`).join("")}</div></div>` : ""}
     <div class="dw-sec"><h4>环境</h4>${dl([["模型", esc([rp.model?.name, rp.model?.revision].filter(Boolean).join(" · ")), 1], ["硬件", esc(globalThis.NumericBridgeHardware?.displayHardware ? globalThis.NumericBridgeHardware.displayHardware(env.hardware) : env.hardware), 1], ["库", (env.libraries || []).map(l => esc(`${l.name} ${l.version || ""}`.trim())).join("<br>"), 1]])}</div>
     ${(rp.notes || []).length ? `<div class="dw-sec"><h4>备注 <span>${rp.notes.length} 条</span></h4>${foldList(rp.notes, "备注")}</div>` : ""}
     ${ev ? `<div class="dw-sec"><h4>证据</h4><div class="evlist">${ev}</div></div>` : ""}`;
   const link = `#/repairs?id=${encodeURIComponent(rp.id)}`;
-  byId("dwFoot").innerHTML = `<span class="mono-note">${DW.idx + 1} / ${DW.order.length}</span><span style="display:flex;gap:8px"><button class="btn sm" type="button" id="dwCopy">复制链接</button>${parseHash().name !== "repairs" ? `<a class="btn sm" href="${link}">在修复页定位 <span>→</span></a>` : ""}</span>`;
+  const caseLink = rp.case_id ? `<a class="btn sm" href="#/cases/${encodeURIComponent(rp.case_id)}">${tx("查看关联案例", "View linked case")} <span>→</span></a>` : "";
+  byId("dwFoot").innerHTML = `<span class="mono-note">${DW.idx + 1} / ${DW.order.length}</span><span style="display:flex;gap:8px"><button class="btn sm" type="button" id="dwCopy">${tx("复制链接", "Copy link")}</button>${caseLink}${parseHash().name !== "repairs" ? `<a class="btn sm" href="${link}">${tx("在修复页定位", "Locate in Repairs")} <span>→</span></a>` : ""}</span>`;
   byId("dwCopy").onclick = e => copyText(pageUrl(link), e.currentTarget);
 }
 

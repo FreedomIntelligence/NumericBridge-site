@@ -147,6 +147,11 @@
     return result;
   }
 
+  const normPrefixPat = /^(?:scores|replay-scores|replay|default-dispatch-replay|worst|sampled|initial-rollout|old)-/;
+  const sanitizeDisplay = text => typeof text === 'string'
+    ? text.replace(/\bNVIDIA\s+H20Z\b/gi, 'NVIDIA H200').replace(/\bH20Z\b/gi, 'NVIDIA H200')
+    : '';
+
   function baselineGroups(item, lang, tx) {
     const groups = [];
     const seen = new Set();
@@ -158,31 +163,76 @@
         if (ev.execution_mode !== 'patched' && ev.execution_mode !== 'operator_policy') continue;
         const base = ev.baseline;
         if (!base || (base.verdict !== 'fail' && base.verdict !== 'noise_limited')) continue;
+        const beforeList = [];
         const beforeById = new Map();
         for (const m of list(base.metrics)) {
           if (typeof m?.id === 'string' && m.id.trim() && Number.isFinite(m.value) && typeof m.unit === 'string' && m.unit.trim()) {
-            beforeById.set(m.id, m);
+            if (!beforeById.has(m.id)) {
+              beforeById.set(m.id, m);
+              beforeList.push(m);
+            }
           }
         }
         if (!beforeById.size) continue;
         const afterMetrics = list(ev.comparisons).flatMap(comp => list(comp?.metrics));
         const pairs = [];
-        const matched = new Set();
+        const matchedB = new Set();
+        const matchedA = new Set();
         for (const m of afterMetrics) {
-          if (typeof m?.id !== 'string' || matched.has(m.id) || !Number.isFinite(m.value)) continue;
+          if (typeof m?.id !== 'string' || matchedB.has(m.id) || !Number.isFinite(m.value)) continue;
           const b = beforeById.get(m.id);
           if (!b || b.unit !== m.unit) continue;
-          matched.add(m.id);
+          matchedB.add(m.id);
+          matchedA.add(m.id);
           pairs.push({id: m.id, label: local(m.label, lang) || m.id, before: b.value, after: m.value, unit: m.unit});
+        }
+        // Conservative unique normalized-ID fallback when baseline/after share the same unit
+        // and differ only by a known scope prefix (e.g. target-logprob-mae vs scores-target-logprob-mae).
+        for (const b of beforeList) {
+          if (matchedB.has(b.id)) continue;
+          const bn = b.id.replace(normPrefixPat, '');
+          const cands = afterMetrics.filter(m =>
+            typeof m?.id === 'string' && !matchedA.has(m.id) && Number.isFinite(m.value) && m.unit === b.unit &&
+            (m.id.replace(normPrefixPat, '') === bn || m.id.endsWith('-' + b.id) || b.id.endsWith('-' + m.id))
+          );
+          if (cands.length === 1) {
+            const m = cands[0];
+            matchedB.add(b.id);
+            matchedA.add(m.id);
+            pairs.push({id: b.id, label: local(m.label, lang) || local(b.label, lang) || b.id, before: b.value, after: m.value, unit: b.unit});
+          }
         }
         if (!pairs.length) continue;
         seen.add(ev.id);
         const modeLabel = ev.execution_mode === 'patched' ? tx('补丁前后对比', 'Patched vs. stock baseline') : tx('算子策略前后对比', 'Operator policy vs. stock baseline');
-        const scope = unique([local(ev.summary, lang), local(base.summary, lang)]).join(' · ');
+        const scope = sanitizeDisplay(unique([local(ev.summary, lang), local(base.summary, lang)]).join(' · '));
         const platforms = unique(list(c.configurations).filter(cfg => cfg.kind === 'comparison' && cfg.recordId === ev.id).flatMap(cfg => list(cfg.platforms)));
         groups.push({title: modeLabel, scope, platforms: platforms.length ? platforms : item.platforms,
           href: caseHref(item.id), decision: '', pairs});
       }
+    }
+    return groups;
+  }
+
+  function v5SolutionGroups(item, compiledCase, existingGroups, lang, tx) {
+    if (!compiledCase) return [];
+    const existingKeys = new Set();
+    for (const g of existingGroups) {
+      for (const p of list(g.pairs)) existingKeys.add(`${p.id}|${p.before}|${p.after}|${p.unit}`);
+    }
+    const groups = [];
+    for (const sol of list(compiledCase.solutions)) {
+      const vs = sol?.verification_summary;
+      if (!vs || vs.patched?.verdict !== 'pass') continue;
+      const pairs = list(vs.metrics)
+        .filter(m => Number.isFinite(m?.before) && Number.isFinite(m?.after))
+        .map(m => ({id: m.id || '', label: local(m.label, lang) || m.id || '', before: m.before, after: m.after, unit: m.unit || ''}))
+        .filter(p => !existingKeys.has(`${p.id}|${p.before}|${p.after}|${p.unit}`));
+      if (!pairs.length) continue;
+      for (const p of pairs) existingKeys.add(`${p.id}|${p.before}|${p.after}|${p.unit}`);
+      const title = sanitizeDisplay(local(sol.content?.title, lang) || sol.title || tx('补丁前后对比', 'Verified patch before/after'));
+      const scope = sanitizeDisplay(unique([vs.scope, vs.baseline?.summary, vs.patched?.summary]).join(' · '));
+      groups.push({title, scope, platforms: item.platforms, href: caseHref(item.id), decision: '', pairs});
     }
     return groups;
   }
@@ -206,6 +256,7 @@
       if (!outgoing.has(from)) outgoing.set(from, []);
       outgoing.get(from).push(edge);
     }
+    const compiledById = new Map(list(index.search?.cases).map(c => [c.id, c]));
     let cursor = 0, unavailable = 0;
     const cases = [], tx = (zh, en) => lang === 'en' ? en : zh;
     async function inspect(item) {
@@ -223,6 +274,7 @@
         groups.push(...reportGroups(evidence.rows, item, index, tx));
       }
       groups.push(...baselineGroups(item, lang, tx));
+      groups.push(...v5SolutionGroups(item, compiledById.get(item.id), groups, lang, tx));
       if (groups.length) cases.push({id: item.id, title: item.title, model: item.model, platforms: item.platforms, date: item.date,
         inMean: repairs.some(r => r.inMean), groups});
     }

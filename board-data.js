@@ -445,7 +445,7 @@
     };
   }
 
-  function deriveBoard(data, repairs, relations, upstream) {
+  function deriveBoard(data, repairs, relations, upstream, searchIndex) {
     var evaluations = data.evaluations || [];
     var rows = [], unclassified = {};
     var bump = function (k) { unclassified[k] = (unclassified[k] || 0) + 1; };
@@ -562,22 +562,269 @@
 
     // Repairs carry one headline metric with its direction, so the figure never
     // draws a higher-is-better reading on the same axis as an error.
-    var higher = rx("相似度|similarity|一致率|agreement|covered|通过");
-    (repairs.repairs || []).forEach(function (rp) {
+    var higher = rx("相似度|similarity|一致率|agreement|covered|通过|cosine|psnr|ssim|completed|accuracy");
+    var errMetricPat = /err|mae|rmse|abs|diff|nll|nat|kl|js|l2|gap|logprob|drift|div|rel|nonfinite|overflow|fail/i;
+    var normPrefixPat = /^(?:scores|replay-scores|replay|default-dispatch-replay|worst|sampled|initial-rollout|old)-/;
+    function sanitizeDisplay(text) {
+      if (typeof text !== "string") return "";
+      return text.replace(/\bNVIDIA\s+H20Z\b/gi, "NVIDIA H200").replace(/\bH20Z\b/gi, "NVIDIA H200");
+    }
+    var LIB_NAMES = {
+      "huggingface/transformers": "Transformers", "transformers": "Transformers",
+      "huggingface/peft": "PEFT", "peft": "PEFT",
+      "huggingface/diffusers": "Diffusers", "diffusers": "Diffusers",
+      "huggingface/trl": "TRL", "trl": "TRL",
+      "huggingface/accelerate": "Accelerate", "accelerate": "Accelerate",
+      "pytorch/pytorch": "PyTorch", "pytorch": "PyTorch", "torch": "PyTorch",
+      "ascend/pytorch": "torch_npu", "torch_npu": "torch_npu",
+      "vllm-project/vllm": "vLLM", "vllm": "vLLM",
+      "vllm-project/vllm-ascend": "vLLM-Ascend", "vllm-ascend": "vLLM-Ascend",
+      "sgl-project/sglang": "SGLang", "sglang": "SGLang",
+      "flashinfer-ai/flashinfer": "FlashInfer", "flashinfer": "FlashInfer",
+      "nvidia-nemo/rl": "NeMo RL", "nemo-rl": "NeMo RL",
+      "nvidia-nemo/megatron-bridge": "Megatron-Bridge",
+      "nvidia/megatron-lm": "Megatron-LM",
+      "nvidia/transformerengine": "TransformerEngine",
+      "areal-project/areal": "AReaL", "areal": "AReaL",
+      "alibaba/roll": "ROLL", "roll": "ROLL",
+      "modelscope/ms-swift": "ms-swift", "ms-swift": "ms-swift",
+      "hiyouga/llamafactory": "LlamaFactory", "llamafactory": "LlamaFactory",
+      "openrlhf/openrlhf": "OpenRLHF", "openrlhf": "OpenRLHF",
+      "axolotl-ai-cloud/axolotl": "Axolotl", "axolotl": "Axolotl",
+      "internlm/lmdeploy": "LMDeploy", "lmdeploy": "LMDeploy",
+      "thudm/slime": "slime", "slime": "slime",
+    };
+    function canonicalLibraryName(raw) {
+      var s = String(raw || "").trim();
+      if (!s) return "其它";
+      var key = s.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(LIB_NAMES, key)) return LIB_NAMES[key];
+      return s.indexOf("/") >= 0 ? s.split("/").pop() : s;
+    }
+    function matchBaselinePairs(ev) {
+      if (!ev || (ev.execution_mode !== "patched" && ev.execution_mode !== "operator_policy")) return [];
+      var base = ev.baseline;
+      if (!base || (base.verdict !== "fail" && base.verdict !== "noise_limited")) return [];
+      var bms = (base.metrics || []).filter(function (m) {
+        return typeof m?.id === "string" && m.id.trim() && isNum(m.value) && typeof m.unit === "string" && m.unit.trim();
+      });
+      if (!bms.length) return [];
+      var ams = [];
+      (ev.comparisons || []).forEach(function (comp) {
+        (comp?.metrics || []).forEach(function (m) {
+          if (typeof m?.id === "string" && isNum(m.value)) ams.push(m);
+        });
+      });
+      var bmap = new Map();
+      bms.forEach(function (m) { if (!bmap.has(m.id)) bmap.set(m.id, m); });
+      var pairs = [], usedB = new Set(), usedA = new Set();
+      ams.forEach(function (m) {
+        if (usedB.has(m.id)) return;
+        var b = bmap.get(m.id);
+        if (!b || b.unit !== m.unit) return;
+        usedB.add(m.id); usedA.add(m.id);
+        pairs.push({ id: m.id, label: m.label || m.id, unit: m.unit, before: b.value, after: m.value });
+      });
+      bms.forEach(function (bm) {
+        if (usedB.has(bm.id)) return;
+        var bn = bm.id.replace(normPrefixPat, "");
+        var cands = ams.filter(function (am) {
+          if (usedA.has(am.id) || am.unit !== bm.unit) return false;
+          var an = am.id.replace(normPrefixPat, "");
+          return an === bn || am.id.endsWith("-" + bm.id) || bm.id.endsWith("-" + am.id);
+        });
+        if (cands.length === 1) {
+          var am = cands[0];
+          usedB.add(bm.id); usedA.add(am.id);
+          pairs.push({ id: bm.id, label: am.label || bm.label || bm.id, unit: bm.unit, before: bm.value, after: am.value });
+        }
+      });
+      return pairs;
+    }
+    function bestErrorReduction(metrics) {
+      var best = null;
+      (metrics || []).forEach(function (m) {
+        var b = m?.before, a = m?.after;
+        if (isNum(b) && isNum(a) && b > 0 && a >= 0 && a < b) {
+          var txt = (m.id || "") + " " + (m.label || "") + " " + (m.unit || "");
+          if (errMetricPat.test(txt) && !higher.test(txt)) {
+            var pct = (1 - a / b) * 100;
+            if (best === null || pct > best) best = pct;
+          }
+        }
+      });
+      return best;
+    }
+    function enrichRepairHeadline(rp) {
       var pairs = ((rp.validation || {}).metrics || []).filter(function (m) {
         return isNum(m.before) && isNum(m.after);
       });
       var pickM = null;
-      pairs.forEach(function (m) {                       // Python max(): keeps the first maximum
-        if (pickM === null || Math.abs(m.before) > Math.abs(pickM.before)) pickM = m;
-      });
+      if (rp.source_kind === "v5-solution") {
+        var improving = pairs.filter(function (m) {
+          var lbl = (m.label || m.id || "");
+          var isHigh = higher.test(lbl);
+          return isHigh ? (m.after > m.before) : (m.before > 0 && m.after >= 0 && m.after < m.before);
+        });
+        var pool = improving.length ? improving : pairs;
+        var errPool = pool.filter(function (m) { return !higher.test(m.label || m.id || "") && errMetricPat.test((m.id || "") + " " + (m.label || "")); });
+        var chosen = errPool.length ? errPool : pool;
+        chosen.forEach(function (m) {
+          if (pickM === null || Math.abs(m.before) > Math.abs(pickM.before)) pickM = m;
+        });
+      } else {
+        pairs.forEach(function (m) {                       // Python max(): keeps the first maximum
+          if (pickM === null || Math.abs(m.before) > Math.abs(pickM.before)) pickM = m;
+        });
+      }
       rp.headline = pickM === null ? null : {
-        label: pickM.label || "", unit: pickM.unit || "",
+        label: pickM.label || pickM.id || "", unit: pickM.unit || "",
         before: pickM.before, after: pickM.after,
-        better: higher.test(pickM.label || "") ? "higher" : "lower",
+        better: higher.test(pickM.label || pickM.id || "") ? "higher" : "lower",
       };
       rp.lib = rp.affected_library || rp.library_group_id || "其它";
+    }
+    var legacyRepairs = (repairs && repairs.repairs) || [];
+    legacyRepairs.forEach(enrichRepairHeadline);
+
+    var entities = relations && relations.entities;
+    var evalById = new Map();
+    evaluations.forEach(function (e) { if (e && e.id) evalById.set(e.id, e); });
+    var caseEntityById = new Map();
+    (Array.isArray(entities) ? entities : []).forEach(function (e) {
+      if (e && e.kind === "case") caseEntityById.set(e.id, e);
     });
+    var caseEvalIds = new Map(), caseRepairIds = new Map(), evalToCaseId = new Map();
+    (relations && Array.isArray(relations.links) ? relations.links : []).forEach(function (l) {
+      if (l && l.relation === "includes" && l.from && l.from.kind === "case" && l.to) {
+        var cid = l.from.id;
+        if (l.to.kind === "comparison") {
+          if (!caseEvalIds.has(cid)) caseEvalIds.set(cid, []);
+          caseEvalIds.get(cid).push(l.to.id);
+          evalToCaseId.set(l.to.id, cid);
+        } else if (l.to.kind === "repair") {
+          if (!caseRepairIds.has(cid)) caseRepairIds.set(cid, []);
+          caseRepairIds.get(cid).push(l.to.id);
+        }
+      }
+    });
+
+    var existingRepairIds = new Set(legacyRepairs.map(function (r) { return r.id; }));
+    var v5Repairs = [];
+    if (searchIndex && Array.isArray(searchIndex.cases)) {
+      searchIndex.cases.forEach(function (c) {
+        if (!c || c.category === "workflow-benchmark") return;
+        var cid = c.id;
+        var ent = caseEntityById.get(cid);
+        var linkedEvals = (caseEvalIds.get(cid) || []).map(function (eid) { return evalById.get(eid); }).filter(Boolean);
+        var dates = linkedEvals.map(function (e) { return e.date || ""; }).filter(Boolean).sort();
+        var latestDate = dates.length ? dates[dates.length - 1] : "";
+        var modelName = ent?.details?.request?.model || (linkedEvals.length ? linkedEvals[linkedEvals.length - 1].model : "") || "";
+        var hwList = [];
+        linkedEvals.forEach(function (e) {
+          (e.sides || []).forEach(function (s) {
+            if (s && s.hardware) {
+              var disp = displayHardware(s.hardware);
+              if (disp && hwList.indexOf(disp) < 0) hwList.push(disp);
+            }
+          });
+        });
+        (c.solutions || []).forEach(function (sol) {
+          if (!sol || !sol.id || existingRepairIds.has(sol.id)) return;
+          var vs = sol.verification_summary;
+          if (!vs || vs.patched?.verdict !== "pass") return;
+          var metrics = (vs.metrics || []).filter(function (m) { return isNum(m?.before) && isNum(m?.after); }).map(function (m) {
+            return {
+              id: m.id || "",
+              label: m.label || m.id || "",
+              unit: m.unit || "",
+              before: m.before,
+              after: m.after,
+            };
+          });
+          if (!metrics.length) return;
+          existingRepairIds.add(sol.id);
+          var libName = canonicalLibraryName(sol.target && sol.target.library);
+          var rp = {
+            id: sol.id,
+            case_id: cid,
+            source_kind: "v5-solution",
+            title: sanitizeDisplay(sol.title || sol.id),
+            date: latestDate,
+            status: "validated",
+            affected_library: libName,
+            model: { name: sanitizeDisplay(modelName) },
+            environment: {
+              hardware: sanitizeDisplay(hwList.join(" ↔ ")),
+              libraries: sol.target && sol.target.library ? [{ name: libName, version: sol.target.version || "" }] : [],
+            },
+            problem: {
+              summary: sanitizeDisplay(vs.baseline?.summary || ""),
+              observed: sanitizeDisplay(vs.baseline?.summary || ""),
+            },
+            repair: {
+              summary: sanitizeDisplay(sol.change || sol.summary || ""),
+              after_summary: sanitizeDisplay(vs.patched?.summary || ""),
+            },
+            validation: {
+              scope: sanitizeDisplay(vs.scope || ""),
+              metrics: metrics,
+            },
+            evidence: (sol.evidence || []).map(function (e) { return { url: e.file || e.url || "", label: e.file || "" }; }),
+          };
+          enrichRepairHeadline(rp);
+          v5Repairs.push(rp);
+        });
+      });
+    }
+    var combinedRepairsList = legacyRepairs.concat(v5Repairs);
+    var combinedRepairsDoc = repairs ? Object.assign({}, repairs, {
+      repairs: combinedRepairsList,
+      legacy_count: legacyRepairs.length,
+      v5_count: v5Repairs.length,
+    }) : repairs;
+
+    // Deduplicated corpus-wide error-reduction summary across legacy repairs, v5 verified solutions, and paired baseline evaluations.
+    var legacyCaseIds = new Set();
+    caseRepairIds.forEach(function (rids, cid) {
+      if (rids.some(function (rid) { return legacyRepairs.some(function (r) { return r.id === rid; }); })) {
+        legacyCaseIds.add(cid);
+      }
+    });
+    var improvementReductions = [];
+    var countedCases = new Set(legacyCaseIds);
+    legacyRepairs.forEach(function (r) {
+      if (r.status !== "validated") return;
+      var pct = bestErrorReduction(r.validation && r.validation.metrics);
+      if (pct !== null) improvementReductions.push(pct);
+    });
+    v5Repairs.forEach(function (vr) {
+      if (vr.case_id && legacyCaseIds.has(vr.case_id)) return;
+      var pct = bestErrorReduction(vr.validation && vr.validation.metrics);
+      if (pct !== null) {
+        improvementReductions.push(pct);
+        if (vr.case_id) countedCases.add(vr.case_id);
+      }
+    });
+    var pairedEvalCount = 0;
+    evaluations.forEach(function (ev) {
+      var pairs = matchBaselinePairs(ev);
+      if (!pairs.length) return;
+      pairedEvalCount++;
+      var cid = evalToCaseId.get(ev.id) || ev.id;
+      if (countedCases.has(cid)) return;
+      var pct = bestErrorReduction(pairs);
+      if (pct !== null) {
+        improvementReductions.push(pct);
+        countedCases.add(cid);
+      }
+    });
+    var improvementSummary = {
+      count: improvementReductions.length,
+      avg_reduction_pct: improvementReductions.length ? mean(improvementReductions) : null,
+      verified_repairs: combinedRepairsList.filter(function (r) { return r.status === "validated"; }).length,
+      paired_evaluations: pairedEvalCount,
+    };
 
     var facet = function (field) {
       return mostCommon(rows.map(function (r) { return r[field]; }));
@@ -614,7 +861,6 @@
       (e.comparisons || []).forEach(function (c) { metricsTotal += (c.metrics || []).length; });
     });
 
-    var entities = relations && relations.entities;
     var community = Array.isArray(entities) ? {
       cases: entities.filter(function (e) { return e.kind === "case" && e.details?.category !== "workflow-benchmark"; }).length,
       issues: entities.filter(function (e) { return e.kind === "issue"; }).length,
@@ -639,9 +885,10 @@
       cross_platform: rows.filter(function (r) { return r.axis_key === "platform"; }).length,
       hero: hero,
       community: community,
+      improvement: improvementSummary,
       upstream: upstreamBoard.counts,
     };
-    return { summary: summary, rows: rows, repairs: repairs, repairRegister: repairRegister, upstream: upstreamBoard };
+    return { summary: summary, rows: rows, repairs: combinedRepairsDoc, repairRegister: repairRegister, upstream: upstreamBoard };
   }
 
   // The board and case library use the same catalog bytes within a page load.
@@ -679,9 +926,16 @@
         return r.json();
       });
     };
-    return Promise.all([get("evaluations.json"), get("repairs.json"), get("content.json"), get("relations.json"), getOptional("upstream.json")])
+    return Promise.all([
+      get("evaluations.json"),
+      get("repairs.json"),
+      get("content.json"),
+      get("relations.json"),
+      getOptional("upstream.json"),
+      get("search-index.json").catch(function () { return null; }),
+    ])
       .then(function (documents) {
-        var board=deriveBoard(documents[0], documents[1], documents[3], documents[4]);
+        var board=deriveBoard(documents[0], documents[1], documents[3], documents[4], documents[5]);
         board.content=Object.fromEntries(documents[2].records.map(function (entry) {
           return [entry.kind+":"+entry.id,entry.content];
         }));
