@@ -304,4 +304,10 @@ test('compare bar width scales linearly to row max and emits clear delta labels'
   assert.equal(ctx.cmpDeltaText('max_abs', 0.125, 0), '清零');
   assert.equal(ctx.cmpDeltaText('cosine', 0.90, 0.998), '−98.0%');
   assert.equal(ctx.cmpDeltaText('logprob_mae', 0.1, 0.1), '');
+  // Compare table hides legacy unnormalized l2 / rmse and orders scale-invariant metrics first.
+  const orderMatch = html.match(/const CMP_METRIC_ORDER = (\[[^\]]+\]);/);
+  assert.ok(orderMatch);
+  const order = JSON.parse(orderMatch[1]);
+  assert.deepEqual(order, ['logprob_mae', 'cosine', 'top1', 'nll_abs', 'max_abs']);
+  assert.ok(!order.includes('l2') && !order.includes('rmse'));
 });
