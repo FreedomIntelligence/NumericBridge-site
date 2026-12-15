@@ -169,3 +169,23 @@ test('deriveBoard pairs stock/replay cosine & unit-family synonyms and populates
     after: 0.999,
   });
 });
+
+test('deriveUpstream honors live lifecycle_phase on first paint without waiting for public-pr-status.json', () => {
+  const upstream = {
+    updated_at: '2026-12-15',
+    contributions: [
+      { id: 'pr1', url: 'https://github.com/areal-project/areal/pull/2139', project: 'AReaL', lifecycle_phase: 'merged' },
+      { id: 'pr2', url: 'https://github.com/huggingface/transformers/pull/52042', project: 'Transformers', lifecycle_phase: 'closed_retained' },
+      { id: 'pr3', url: 'https://github.com/sgl-project/sglang/pull/58263', project: 'SGLang', lifecycle_phase: 'open' },
+      { id: 'pr4', url: 'https://github.com/huggingface/peft/pull/4324', project: 'PEFT', lifecycle_phase: 'issue_review' },
+    ],
+    events: [
+      { contribution_id: 'pr1', status: 'submitted', date: '2026-12-14' },
+      { contribution_id: 'pr2', status: 'submitted', date: '2026-12-13' },
+      { contribution_id: 'pr3', status: 'submitted', date: '2026-12-15' },
+      { contribution_id: 'pr4', status: 'submitted', date: '2026-12-12' },
+    ],
+  };
+  const board = deriveBoard({ evaluations: [] }, { repairs: [] }, { entities: [], links: [] }, upstream);
+  assert.deepEqual(board.summary.upstream, { total: 4, merged: 1, review: 2, closed: 1 });
+});

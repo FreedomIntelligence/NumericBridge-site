@@ -415,7 +415,13 @@
       var find = function (st) { return evs.find(function (e) { return e.status === st; }) || null; };
       var sub = find("submitted"), mrg = find("merged"), rel = find("released"), cls = find("closed");
       var rawStatus = latest ? latest.status : "submitted";
-      var state = (rawStatus === "merged" || rawStatus === "released") ? "merged" : (rawStatus === "closed" ? "closed" : "review");
+      var phase = item.lifecycle_phase || "";
+      var effectiveState = (rawStatus === "merged" || rawStatus === "released" || phase === "merged" || phase === "released")
+        ? "merged"
+        : (rawStatus === "closed" || phase === "closed" || phase === "closed_retained" || phase === "closed_superseded")
+          ? "closed"
+          : "review";
+      var state = effectiveState;
       return Object.assign({}, item, {
         events: evs,
         status: rawStatus,
