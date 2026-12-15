@@ -15,13 +15,21 @@
     [rx("ascend\\s*910b"), "Ascend 910B", "npu"],
     [rx("ascend|npu"), "Ascend NPU", "npu"],
     [rx("h200|h20z"), "NVIDIA H200", "gpu"],
+    [rx("h800"), "NVIDIA H800", "gpu"],
     [rx("h100"), "NVIDIA H100", "gpu"],
+    [rx("(?<![a-z0-9_])a100(?![a-z0-9_])"), "NVIDIA A100", "gpu"],
+    [rx("(?<![a-z0-9_])a800(?![a-z0-9_])"), "NVIDIA A800", "gpu"],
     [rx("5090"), "RTX 5090", "gpu"],
     [rx("5060"), "RTX 5060", "gpu"],
+    [rx("4090"), "RTX 4090", "gpu"],
     [rx("(?<![a-z0-9_])b(?:200|20z)(?![a-z0-9_])"), "NVIDIA B200", "gpu"],
     [rx("nvidia|cuda|geforce"), "NVIDIA GPU", "gpu"],
-    [rx("cpu|aarch64|x86_64|macos|wsl"), "CPU", "cpu"],
+    [rx("cpu|aarch64|x86_64|macos|wsl|xeon"), "CPU", "cpu"],
   ];
+  function sanitizeDisplay(text) {
+    if (typeof text !== "string") return "";
+    return text.replace(/\bNVIDIA\s+H20Z\b/gi, "NVIDIA H200").replace(/\bH20Z\b/gi, "NVIDIA H200");
+  }
   function platformOf(text) {
     var low = (text || "").toLowerCase();
     for (var i = 0; i < PLATFORMS.length; i++)
@@ -105,7 +113,10 @@
     return [null, null, null];
   }
 
-  var FRAMEWORKS = ["vLLM", "SGLang", "TRL", "PEFT", "verl", "Megatron", "MindSpeed",
+  var FRAMEWORKS = ["vLLM", "SGLang", "Diffusers", "LMDeploy", "TRL", "PEFT", "verl",
+                    "NeMo RL", "AReaL", "ROLL", "ms-swift", "LlamaFactory", "Axolotl",
+                    "OpenRLHF", "slime", "Megatron-Bridge", "Megatron-LM", "Megatron",
+                    "MindSpeed", "FlashInfer", "TransformerEngine",
                     "Transformers", "Accelerate", "PyTorch"];
   function frameworksOf(sides) {
     var found = [];
@@ -502,8 +513,8 @@
         rows.push({
           eval_id: ev.id, date: ev.date || "", task: ev.task || "",
           status: ev.status || "", model: (ev.model || {}).name || "",
-          eval_title: ev.title || "", title: cmp.title || ev.title || "",
-          scope: cmp.scope || "",
+          eval_title: sanitizeDisplay(ev.title || ""), title: sanitizeDisplay(cmp.title || ev.title || ""),
+          scope: sanitizeDisplay(cmp.scope || ""),
           subject: subject || "未分类", subject_key: subjectKey || "other",
           axis: axis || "未分类", axis_key: axisKey || "other",
           platforms: platforms, pair: platforms.join(" ↔ ") || "—",
@@ -512,7 +523,7 @@
                       ratio: expected ? observed / expected : null },
           sides: picked.map(function (s) {
             return {
-              label: s.label || "", platform: s._platform, hardware: s.hardware || "",
+              label: sanitizeDisplay(s.label || ""), platform: s._platform, hardware: sanitizeDisplay(s.hardware || ""),
               libraries: (s.libraries || []).slice(0, 8).map(function (l) {
                 return (l.name + " " + (l.version || "")).trim();
               }),
@@ -520,7 +531,7 @@
             };
           }),
           notes: (ev.notes || []).slice(0, 4).map(function (n) {
-            return typeof n === "string" ? n : (n.text || n.label || "");
+            return sanitizeDisplay(typeof n === "string" ? n : (n.text || n.label || ""));
           }),
           evidence: (ev.evidence || []).slice(0, 3).map(function (x) {
             return { label: x.label || "", url: x.url || "" };
@@ -564,10 +575,22 @@
     // draws a higher-is-better reading on the same axis as an error.
     var higher = rx("相似度|similarity|一致率|agreement|covered|通过|cosine|psnr|ssim|completed|accuracy");
     var errMetricPat = /err|mae|rmse|abs|diff|nll|nat|kl|js|l2|gap|logprob|drift|div|rel|nonfinite|overflow|fail/i;
-    var normPrefixPat = /^(?:scores|replay-scores|replay|default-dispatch-replay|worst|sampled|initial-rollout|old)-/;
-    function sanitizeDisplay(text) {
-      if (typeof text !== "string") return "";
-      return text.replace(/\bNVIDIA\s+H20Z\b/gi, "NVIDIA H200").replace(/\bH20Z\b/gi, "NVIDIA H200");
+    var normPrefixPat = /^(?:scores|replay-scores|replay|default-dispatch-replay|stock|gradients|updates-ab|old-logprobs|logprobs|worst|sampled|initial-rollout|old|tensor|stored)-/;
+    var normSuffixPat = /-(?:lower-bound|sgd|adaptive)$/;
+    function normMetricId(id) {
+      var s = String(id || "");
+      var prev;
+      do {
+        prev = s;
+        s = s.replace(normPrefixPat, "").replace(normSuffixPat, "");
+      } while (s !== prev);
+      return s;
+    }
+    function unitFamily(unit) {
+      var u = String(unit || "").trim().toLowerCase();
+      if (u === "nat" || u === "nats" || u === "nat/token" || u === "nats per token") return "nat";
+      if (u === "ratio" || u === "cosine" || u === "fraction" || u === "dimensionless" || u === "无量纲" || u === "1") return "dimensionless";
+      return u;
     }
     var LIB_NAMES = {
       "huggingface/transformers": "Transformers", "transformers": "Transformers",
@@ -627,10 +650,11 @@
       });
       bms.forEach(function (bm) {
         if (usedB.has(bm.id)) return;
-        var bn = bm.id.replace(normPrefixPat, "");
+        var bn = normMetricId(bm.id);
+        var bFam = unitFamily(bm.unit);
         var cands = ams.filter(function (am) {
-          if (usedA.has(am.id) || am.unit !== bm.unit) return false;
-          var an = am.id.replace(normPrefixPat, "");
+          if (usedA.has(am.id) || unitFamily(am.unit) !== bFam) return false;
+          var an = normMetricId(am.id);
           return an === bn || am.id.endsWith("-" + bm.id) || bm.id.endsWith("-" + am.id);
         });
         if (cands.length === 1) {
@@ -868,9 +892,77 @@
     } : null;
     var upstreamBoard = deriveUpstream(upstream);
     var repairRegister = buildRepairRegister(repairs, relations);
+    var compareRepairsMap = compareRepairs(repairRegister);
+    // Enrich compare_repairs with paired baseline-to-after evaluation readings (one vote per evaluation per cell).
+    function evalPairKeyAndSubject(pair, fallbackSubject) {
+      var low = ((pair.label || "") + " " + (pair.id || "")).toLowerCase();
+      var uFam = unitFamily(pair.unit);
+      var key = null;
+      if (/logprob.*mae|mae.*logprob/.test(low) && uFam === "nat") key = "logprob_mae";
+      else if (/cosine|余弦/.test(low) && uFam === "dimensionless") key = "cosine";
+      else if (/top-?1(?![0-9]).*(agreement|一致)/.test(low) && uFam === "dimensionless") key = "top1";
+      else if (/nll.*abs|abs.*nll|nll\s*绝对/.test(low) && uFam === "nat") key = "nll_abs";
+      else if (!/rel|ratio|percent|相对/.test(low) && uFam !== "dimensionless") {
+        if (/max.*abs|最大绝对/.test(low)) key = "max_abs";
+        else if (/\brmse\b|均方根/.test(low)) key = "rmse";
+        else if (/\bl2\b/.test(low)) key = "l2";
+      }
+      if (!key) return null;
+      var lo = key === "cosine" ? -1 : 0, hi = (key === "cosine" || key === "top1") ? 1 : Infinity;
+      if (pair.before < lo || pair.after < lo || pair.before > hi || pair.after > hi) return null;
+      var subj = null;
+      if (/logprob|\bnll\b/.test(low)) subj = "目标分数";
+      else if (/grad|梯度/.test(low)) subj = "梯度";
+      else if (/update|更新|optim/.test(low)) subj = "参数/优化器更新";
+      else if (/logit|top-?1|词表/.test(low)) subj = "词表分布";
+      else if (/hidden|tensor|activ|张量/.test(low)) subj = "张量/激活";
+      else if (fallbackSubject && fallbackSubject !== "未分类") subj = fallbackSubject;
+      return subj ? { subject: subj, key: key } : null;
+    }
+    var evalCompareBuckets = new Map();
+    evaluations.forEach(function (ev) {
+      var pairs = matchBaselinePairs(ev);
+      if (!pairs.length) return;
+      var evPlatforms = [];
+      (ev.sides || []).forEach(function (s) {
+        var p = platformOf(s.hardware || "")[0];
+        if (p && p !== "未记录" && evPlatforms.indexOf(p) < 0) evPlatforms.push(p);
+      });
+      if (!evPlatforms.length) return;
+      var evSubj = match(SUBJECTS, (ev.title || "") + " " + (ev.summary || ""))[1];
+      var perCell = new Map();
+      pairs.forEach(function (pair) {
+        var meta = evalPairKeyAndSubject(pair, evSubj);
+        if (!meta) return;
+        evPlatforms.forEach(function (plat) {
+          var ck = JSON.stringify([meta.subject, plat, meta.key]);
+          if (!perCell.has(ck)) perCell.set(ck, []);
+          perCell.get(ck).push(pair);
+        });
+      });
+      perCell.forEach(function (vals, ck) {
+        if (!evalCompareBuckets.has(ck)) evalCompareBuckets.set(ck, []);
+        evalCompareBuckets.get(ck).push({
+          before: mean(vals.map(function (v) { return v.before; })),
+          after: mean(vals.map(function (v) { return v.after; })),
+        });
+      });
+    });
+    evalCompareBuckets.forEach(function (vals, ck) {
+      var parts = JSON.parse(ck), subject = parts[0], platform = parts[1], key = parts[2];
+      if (!compareRepairsMap[subject]) compareRepairsMap[subject] = {};
+      if (!compareRepairsMap[subject][platform]) compareRepairsMap[subject][platform] = {};
+      var prev = compareRepairsMap[subject][platform][key];
+      var nPrev = prev ? prev.n : 0;
+      var bSum = (prev ? prev.before * nPrev : 0) + vals.reduce(function (s, v) { return s + v.before; }, 0);
+      var aSum = (prev ? prev.after * nPrev : 0) + vals.reduce(function (s, v) { return s + v.after; }, 0);
+      var nTot = nPrev + vals.length;
+      compareRepairsMap[subject][platform][key] = { n: nTot, before: bSum / nTot, after: aSum / nTot };
+    });
+
     var summary = {
       updated_at: data.updated_at || "",
-      compare: compare, compare_repairs: compareRepairs(repairRegister),
+      compare: compare, compare_repairs: compareRepairsMap,
       evaluations: evaluations.length, comparisons: rows.length,
       metrics_total: metricsTotal,
       tasks: facet("task"), subjects: facet("subject"), axes: facet("axis"),

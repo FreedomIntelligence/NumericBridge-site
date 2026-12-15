@@ -147,7 +147,19 @@
     return result;
   }
 
-  const normPrefixPat = /^(?:scores|replay-scores|replay|default-dispatch-replay|worst|sampled|initial-rollout|old)-/;
+  const normPrefixPat = /^(?:scores|replay-scores|replay|default-dispatch-replay|stock|gradients|updates-ab|old-logprobs|logprobs|worst|sampled|initial-rollout|old|tensor|stored)-/;
+  const normSuffixPat = /-(?:lower-bound|sgd|adaptive)$/;
+  function normMetricId(id) {
+    let s = String(id || ''), prev;
+    do { prev = s; s = s.replace(normPrefixPat, '').replace(normSuffixPat, ''); } while (s !== prev);
+    return s;
+  }
+  function unitFamily(unit) {
+    const u = String(unit || '').trim().toLowerCase();
+    if (u === 'nat' || u === 'nats' || u === 'nat/token' || u === 'nats per token') return 'nat';
+    if (u === 'ratio' || u === 'cosine' || u === 'fraction' || u === 'dimensionless' || u === '无量纲' || u === '1') return 'dimensionless';
+    return u;
+  }
   const sanitizeDisplay = text => typeof text === 'string'
     ? text.replace(/\bNVIDIA\s+H20Z\b/gi, 'NVIDIA H200').replace(/\bH20Z\b/gi, 'NVIDIA H200')
     : '';
@@ -190,10 +202,11 @@
         // and differ only by a known scope prefix (e.g. target-logprob-mae vs scores-target-logprob-mae).
         for (const b of beforeList) {
           if (matchedB.has(b.id)) continue;
-          const bn = b.id.replace(normPrefixPat, '');
+          const bn = normMetricId(b.id);
+          const bFam = unitFamily(b.unit);
           const cands = afterMetrics.filter(m =>
-            typeof m?.id === 'string' && !matchedA.has(m.id) && Number.isFinite(m.value) && m.unit === b.unit &&
-            (m.id.replace(normPrefixPat, '') === bn || m.id.endsWith('-' + b.id) || b.id.endsWith('-' + m.id))
+            typeof m?.id === 'string' && !matchedA.has(m.id) && Number.isFinite(m.value) && unitFamily(m.unit) === bFam &&
+            (normMetricId(m.id) === bn || m.id.endsWith('-' + b.id) || b.id.endsWith('-' + m.id))
           );
           if (cands.length === 1) {
             const m = cands[0];
@@ -207,8 +220,15 @@
         const modeLabel = ev.execution_mode === 'patched' ? tx('补丁前后对比', 'Patched vs. stock baseline') : tx('算子策略前后对比', 'Operator policy vs. stock baseline');
         const scope = sanitizeDisplay(unique([local(ev.summary, lang), local(base.summary, lang)]).join(' · '));
         const platforms = unique(list(c.configurations).filter(cfg => cfg.kind === 'comparison' && cfg.recordId === ev.id).flatMap(cfg => list(cfg.platforms)));
+        const contributesMean = pairs.some(p => {
+          const low = ((p.label || '') + ' ' + (p.id || '')).toLowerCase();
+          const uFam = unitFamily(p.unit);
+          return (/logprob.*mae|mae.*logprob/.test(low) && uFam === 'nat') ||
+            (/cosine|余弦/.test(low) && uFam === 'dimensionless' && p.before >= -1 && p.before <= 1 && p.after >= -1 && p.after <= 1) ||
+            (/nll.*abs|abs.*nll|nll\s*绝对/.test(low) && uFam === 'nat');
+        });
         groups.push({title: modeLabel, scope, platforms: platforms.length ? platforms : item.platforms,
-          href: caseHref(item.id), decision: '', pairs});
+          href: caseHref(item.id), decision: '', inMean: contributesMean, pairs});
       }
     }
     return groups;
@@ -273,10 +293,11 @@
         if (evidence.unavailable) unavailable++;
         groups.push(...reportGroups(evidence.rows, item, index, tx));
       }
-      groups.push(...baselineGroups(item, lang, tx));
+      const evalGroups = baselineGroups(item, lang, tx);
+      groups.push(...evalGroups);
       groups.push(...v5SolutionGroups(item, compiledById.get(item.id), groups, lang, tx));
       if (groups.length) cases.push({id: item.id, title: item.title, model: item.model, platforms: item.platforms, date: item.date,
-        inMean: repairs.some(r => r.inMean), groups});
+        inMean: repairs.some(r => r.inMean) || evalGroups.some(g => g.inMean), groups});
     }
     async function worker() { while (cursor < items.length) await inspect(items[cursor++]); }
     await Promise.all(Array.from({length: Math.min(4, items.length)}, worker));

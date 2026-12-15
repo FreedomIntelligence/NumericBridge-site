@@ -1532,12 +1532,12 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 </aside>
 <div class="tip" id="tip" role="tooltip"></div>
 
-<script src="./board-data.js?v=v5-repairs-v1"></script>
+<script src="./board-data.js?v=v5-repairs-v2"></script>
 <script src="./search.js?v=search-v6"></script>
 <script src="./cases.js?v=cases-ux-v1"></script>
 <script src="./comparison-case-evidence.js?v=1"></script>
 <script src="./comparison-register.js?v=shared-catalog-v2"></script>
-<script src="./comparison-effects-data.js?v=3"></script>
+<script src="./comparison-effects-data.js?v=4"></script>
 <script src="./comparison-effects-view.js?v=2"></script>
 <script src="./repair-metrics.js"></script>
 <script>
@@ -1594,7 +1594,7 @@ function bindRecordSearch(input, name, update) {
 const LANG = document.documentElement.lang === "en" ? "en" : "zh";
 const tx = (zh, en) => LANG === "en" ? en : zh;
 
-const TASK = { sft: "SFT", inference: tx("推理", "Inference"), rl: "RL" };
+const TASK = { sft: "SFT", inference: tx("推理", "Inference"), rl: "RL", diffusion: tx("扩散生成", "Diffusion"), "diffusion-train": tx("扩散训练", "Diffusion Training") };
 const STATUS = { completed: tx("完整", "Complete"), partial: "partial" };
 const PLAT_EN = { "Ascend 910C": "Ascend 910C", "Ascend NPU": "Ascend NPU" };
 const SUBJ_EN = { "词表分布": "Logit distribution", "张量/激活": "Tensors & activations", "梯度": "Gradients", "参数/优化器更新": "Optimizer updates",
@@ -2522,7 +2522,7 @@ function renderHomeCoverage(target) {
       placeholder(tx("待扩展平台 1", "Future platform 1")),
       placeholder(tx("待扩展平台 2", "Future platform 2"))
     ];
-    const tasks = [["inference", tx("推理", "Inference")], ["sft", tx("训练", "Training")], ["rl", "RL"]];
+    const tasks = [["inference", tx("推理", "Inference")], ["sft", tx("训练", "Training")], ["rl", "RL"], ["diffusion", tx("扩散生成", "Diffusion")]];
     target.innerHTML = `<h3>${tx("硬件平台", "Hardware platforms")}</h3>
       <ul class="home-platforms">${platforms.concat(upcoming).join("")}</ul><h3>${tx("训推框架", "Software frameworks")}</h3>
       <dl class="home-frameworks">${tasks.filter(([task]) => frameworks[task].length).map(([task, label]) =>
@@ -2530,6 +2530,32 @@ function renderHomeCoverage(target) {
   }).catch(() => {
     target.innerHTML = `<p class="home-coverage-status">${tx("暂时无法读取覆盖记录。", "Coverage records are temporarily unavailable.")}</p>`;
   });
+}
+function homePrNoteText(counts) {
+  const uc = counts || UPSTREAM.counts || { total: 0, merged: 0, review: 0, closed: 0 };
+  const projectCount = new Set((UPSTREAM.projects || []).map(p => String(p).trim().toLowerCase()).filter(Boolean)).size;
+  const prNotes = [];
+  if (uc.merged > 0) prNotes.push(tx(`已合并 ${fmtInt(uc.merged)}`, `${fmtInt(uc.merged)} merged`));
+  if (uc.review > 0) prNotes.push(tx(`审核中 ${fmtInt(uc.review)}`, `${fmtInt(uc.review)} open`));
+  if (projectCount > 0) prNotes.push(tx(`覆盖 ${fmtInt(projectCount)} 个开源项目`, `${fmtInt(projectCount)} projects`));
+  return prNotes.length ? prNotes.join(" · ") : null;
+}
+function patchHomePrStat() {
+  const card = $('[data-stat="prs"]', byId("v-home"));
+  if (!card) return;
+  const uc = upCounts();
+  const valEl = $(".home-stat-value", card);
+  if (valEl && uc.total) valEl.textContent = fmtInt(uc.total);
+  const noteText = homePrNoteText(uc);
+  let noteEl = $(".home-stat-note", card);
+  if (noteText) {
+    if (!noteEl) {
+      noteEl = document.createElement("dd");
+      noteEl.className = "home-stat-note";
+      card.appendChild(noteEl);
+    }
+    noteEl.textContent = noteText;
+  }
 }
 function homeResultsHtml() {
   const totals = S.community;
@@ -2559,18 +2585,13 @@ function homeResultsHtml() {
     avgReduction = reductions.length
       ? `${(reductions.reduce((s, v) => s + v, 0) / reductions.length).toFixed(1)}%` : null;
   }
-  const uc = UPSTREAM.counts || { total: 0, merged: 0, review: 0, closed: 0 };
-  const projectCount = new Set((UPSTREAM.projects || []).map(p => String(p).trim().toLowerCase()).filter(Boolean)).size;
-  const prNotes = [];
-  if (uc.merged > 0) prNotes.push(tx(`已合并 ${fmtInt(uc.merged)}`, `${fmtInt(uc.merged)} merged`));
-  if (uc.review > 0) prNotes.push(tx(`审核中 ${fmtInt(uc.review)}`, `${fmtInt(uc.review)} open`));
-  if (projectCount > 0) prNotes.push(tx(`覆盖 ${fmtInt(projectCount)} 个开源项目`, `${fmtInt(projectCount)} projects`));
+  const uc = upSnapshot ? upCounts() : (UPSTREAM.counts || { total: 0, merged: 0, review: 0, closed: 0 });
   const prStat = {
     key: "prs",
     label: tx("已提交上游 PR", "Upstream PRs submitted"),
     value: uc.total ? fmtInt(uc.total) : null,
     href: "#/upstream",
-    note: prNotes.length ? prNotes.join(" · ") : null,
+    note: homePrNoteText(uc),
   };
   const stats = [
     { key: "cases", label: tx("已收录精度案例", "Precision cases"), value: totals && fmtInt(totals.cases), href: "#/cases" },
@@ -2646,6 +2667,7 @@ RENDER[""] = function renderHome() {
   sceneFlow();
   renderHomeCoverage(byId("homeCoverageList"));
   renderCite();
+  loadUpPublicStatus();
   byId("homeMcpCopy").onclick = e => copyText(MCP_ENDPOINT, e.currentTarget);
   byId("homeMcpContributionCopy").onclick = e => copyText(MCP_CONTRIBUTION, e.currentTarget);
 };
@@ -3206,7 +3228,7 @@ function updateList() {
    ====================================================================== */
 const SELK = ["task", "plat", "fw", "model"];
 const selLabel = k => ({ task: tx("任务", "Workload"), plat: tx("硬件平台", "Hardware"), fw: tx("适配库", "Stack"), model: tx("模型", "Model") }[k]);
-const taskPill = t => ({ inference: tx("推理 INFER", "INFER"), sft: "SFT", rl: "RL" }[t] || t);
+const taskPill = t => ({ inference: tx("推理 INFER", "INFER"), sft: "SFT", rl: "RL", diffusion: tx("扩散 DIFFUSION", "DIFFUSION"), "diffusion-train": tx("扩散训练", "DIFF-TRAIN") }[t] || t);
 const selVal = k => [...LS.f[k]][0] || "";
 const FACETBY = () => Object.fromEntries(FACETS.map(f => [f.key, f]));
 function reportBase() { let rows = LS.col ? COLBY[LS.col].rows : ROWS; if (LS.ev) rows = rows.filter(r => r.eval_id === LS.ev); return rows; }
@@ -4493,12 +4515,14 @@ function loadUpPublicStatus() {
   upSnapshotRequested = true;
   upPublicStatus.load(UPSTREAM.contributions).then(snapshot => {
     if (snapshot) upSnapshot = snapshot;
+    if (typeof patchHomePrStat === "function") patchHomePrStat();
     if (upBuilt) paintUpstream(false);
     if (DW.kind === "upstream") patchUpstreamDrawer();
   }).finally(() => { upSnapshotRequested = false; });
 }
 function refreshVisibleUpstream() {
-  if (!document.hidden && navigator.onLine !== false && location.hash.split(/[?]/, 1)[0] === "#/upstream") {
+  const route = location.hash.split(/[?]/, 1)[0];
+  if (!document.hidden && navigator.onLine !== false && (route === "#/upstream" || route === "" || route === "#/")) {
     loadUpPublicStatus();
   }
 }

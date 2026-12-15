@@ -109,4 +109,63 @@ test('deriveBoard merges verified v5 solutions into repairs and computes dedupli
   assert.equal(board.summary.improvement.verified_repairs, 2);
   assert.equal(board.summary.improvement.paired_evaluations, 2);
   assert.ok(Math.abs(board.summary.improvement.avg_reduction_pct - ((100 + 99.99 + 80) / 3)) < 1e-4);
+
+  // NVIDIA A100 is classified as its own platform (not generic NVIDIA GPU),
+  // H20Z is sanitized in board.rows display text, and paired baseline evals populate compare_repairs!
+  assert.ok(board.rows.some(r => r.platforms.includes('NVIDIA A100')));
+  assert.doesNotMatch(JSON.stringify(board.rows), /H20Z/i);
+  assert.deepEqual(board.summary.compare_repairs['目标分数']['NVIDIA A100'].logprob_mae, {
+    n: 1,
+    before: 0.5,
+    after: 0.1,
+  });
+});
+
+test('deriveBoard pairs stock/replay cosine & unit-family synonyms and populates compare_repairs cleanly', () => {
+  const evaluations = {
+    updated_at: '2026-12-14',
+    evaluations: [
+      {
+        id: 'ev-bridge-cos',
+        date: '2026-12-14',
+        model: 'SmolLM2-135M',
+        title: 'SmolLM2-135M RL on NVIDIA H20Z and RTX 5090',
+        execution_mode: 'patched',
+        baseline: {
+          verdict: 'fail',
+          summary: 'Stock H20Z cosine failed',
+          metrics: [
+            { id: 'stock-tensor-gradient-cosine', value: 0.92, unit: 'cosine' },
+            { id: 'stock-update-cosine-sgd', value: 0.94, unit: 'ratio' },
+          ],
+        },
+        sides: [
+          { id: 'a', hardware: 'NVIDIA H20Z', libraries: [{ name: 'Diffusers', version: '0.37' }] },
+          { id: 'b', hardware: 'NVIDIA A100-SXM4-80GB', libraries: [{ name: 'Diffusers', version: '0.37' }] },
+        ],
+        comparisons: [{
+          id: 'c1',
+          side_ids: ['a', 'b'],
+          metrics: [
+            { id: 'replay-gradient-cosine', label: 'Gradient cosine', value: 1.0, unit: 'ratio' },
+            { id: 'replay-stored-update-cosine', label: 'Update cosine', value: 0.999, unit: 'cosine' },
+          ],
+        }],
+      },
+    ],
+  };
+  const board = deriveBoard(evaluations, { repairs: [], library_groups: [] }, { entities: [], links: [] });
+  assert.equal(board.summary.improvement.paired_evaluations, 1);
+  assert.ok(board.rows[0].frameworks.includes('Diffusers'));
+  assert.deepEqual(board.rows[0].platforms, ['NVIDIA H200', 'NVIDIA A100']);
+  assert.deepEqual(board.summary.compare_repairs['梯度']['NVIDIA A100'].cosine, {
+    n: 1,
+    before: 0.92,
+    after: 1.0,
+  });
+  assert.deepEqual(board.summary.compare_repairs['参数/优化器更新']['NVIDIA H200'].cosine, {
+    n: 1,
+    before: 0.94,
+    after: 0.999,
+  });
 });
