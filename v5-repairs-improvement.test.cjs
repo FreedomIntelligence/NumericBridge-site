@@ -189,3 +189,117 @@ test('deriveUpstream honors live lifecycle_phase on first paint without waiting 
   const board = deriveBoard({ evaluations: [] }, { repairs: [] }, { entities: [], links: [] }, upstream);
   assert.deepEqual(board.summary.upstream, { total: 4, merged: 1, review: 2, closed: 1 });
 });
+
+test('deriveBoard classifies Wave 1-8 hyphenated metrics by subject and filters noisy compare_repairs pairs', () => {
+  const evaluations = {
+    updated_at: '2026-12-15',
+    evaluations: [
+      {
+        id: 'ev-wave8-sft',
+        date: '2026-12-14',
+        model: 'Qwen3.5-0.8B',
+        title: 'Qwen3.5-0.8B PyTorch LoRA SFT on NVIDIA A100 and RTX 5090',
+        execution_mode: 'stock',
+        sides: [
+          { id: 'a', hardware: 'NVIDIA A100-SXM4-80GB' },
+          { id: 'b', hardware: 'NVIDIA GeForce RTX 5090' },
+        ],
+        comparisons: [{
+          id: 'c1',
+          side_ids: ['a', 'b'],
+          title: 'Qwen3.5-0.8B LoRA SFT',
+          metrics: [
+            { id: 'target-logprob-mae', label: 'target-logprob-mae', value: 0.042, unit: 'nat' },
+            { id: 'target-logprob-p99', label: 'target-logprob-p99', value: 0.25, unit: 'nat' },
+            { id: 'gradient-cosine', label: 'gradient-cosine', value: 0.992, unit: 'cosine' },
+            { id: 'update-cosine-sgd', label: 'update-cosine-sgd', value: 0.985, unit: 'ratio' },
+            { id: 'top1-agreement', label: 'top1-agreement', value: 0.975, unit: 'fraction' },
+            { id: 'decisive-top1-flips', label: 'decisive-top1-flips', value: 2, unit: 'count' },
+            { id: 'top1-agreements', label: 'Top-1 agreements', value: 45, unit: 'positions' },
+          ],
+        }],
+      },
+      {
+        id: 'ev-gap-hygiene',
+        date: '2026-12-14',
+        model: 'Qwen2.5-0.5B',
+        title: 'Qwen2.5-0.5B RL policy trial on RTX 5090',
+        execution_mode: 'operator_policy',
+        acceptance: { verdict: 'gap' },
+        baseline: {
+          verdict: 'fail',
+          metrics: [
+            { id: 'advantage-max-abs', value: 0, unit: 'absolute' },
+            { id: 'target-nll-abs-difference', value: 0.002, unit: 'nat/token' },
+            { id: 'target-logprob-mae', value: 0.12, unit: 'nat' },
+            { id: 'a-bias-max-abs', value: 0.1171875, unit: 'parameter value' },
+          ],
+        },
+        sides: [{ id: 'a', hardware: 'NVIDIA RTX 5090' }, { id: 'b', hardware: 'NVIDIA H200' }],
+        comparisons: [{
+          id: 'c2',
+          side_ids: ['a', 'b'],
+          metrics: [
+            { id: 'advantage-max-abs', label: 'advantage-max-abs', value: 0, unit: 'absolute' },
+            { id: 'target-nll-abs-difference', label: 'target-nll-abs-difference', value: 0.009, unit: 'nat/token' },
+            { id: 'target-logprob-mae', label: 'target-logprob-mae', value: 0.03, unit: 'nat' },
+            { id: 'a-bias-max-abs', label: 'a-bias-max-abs', value: 0, unit: 'parameter value' },
+          ],
+        }],
+      },
+      {
+        id: 'ev-fail-skip',
+        date: '2026-12-14',
+        model: 'Qwen3.5-0.8B',
+        execution_mode: 'patched',
+        acceptance: { verdict: 'fail' },
+        baseline: { verdict: 'fail', metrics: [{ id: 'target-logprob-mae', value: 0.2, unit: 'nat' }] },
+        sides: [{ id: 'a', hardware: 'NVIDIA A100' }, { id: 'b', hardware: 'CPU' }],
+        comparisons: [{
+          id: 'c3',
+          side_ids: ['a', 'b'],
+          metrics: [{ id: 'target-logprob-mae', label: 'target-logprob-mae', value: 0.25, unit: 'nat' }],
+        }],
+      },
+    ],
+  };
+  const board = deriveBoard(evaluations, { repairs: [], library_groups: [] }, { entities: [], links: [] });
+
+  // Wave 1-8 hyphenated metrics route cleanly to each metric's own subject without p99/count pollution.
+  // NVIDIA A100 has 0.042 (ev-wave8-sft, ignoring p99=0.25) and 0.25 (ev-fail-skip) => mean 0.146.
+  assert.equal(board.summary.compare['目标分数']['NVIDIA A100'].logprob_mae.n, 2);
+  assert.ok(Math.abs(board.summary.compare['目标分数']['NVIDIA A100'].logprob_mae.mean - 0.146) < 1e-12);
+  assert.equal(board.summary.compare['梯度']['NVIDIA A100'].cosine.mean, 0.992);
+  assert.equal(board.summary.compare['参数/优化器更新']['RTX 5090'].cosine.mean, 0.985);
+  assert.equal(board.summary.compare['词表分布']['RTX 5090'].top1.mean, 0.975);
+  assert.equal(board.summary.compare['目标分数']['NVIDIA A100'].max_abs, undefined);
+
+  // compare_repairs keeps improved gap pairs (logprob_mae & bias max_abs) and drops advantage 0->0, regressed gap nll_abs, and fail runs.
+  assert.deepEqual(board.summary.compare_repairs['目标分数']['RTX 5090'].logprob_mae, { n: 1, before: 0.12, after: 0.03 });
+  assert.equal(board.summary.compare_repairs['目标分数']['RTX 5090'].nll_abs, undefined);
+  assert.deepEqual(board.summary.compare_repairs['参数/优化器更新']['RTX 5090'].max_abs, { n: 1, before: 0.1171875, after: 0 });
+  assert.equal(board.summary.compare_repairs['目标分数']?.['NVIDIA A100'], undefined);
+});
+
+test('compare bar width scales linearly to row max and emits clear delta labels', () => {
+  const { readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  const vm = require('node:vm');
+  const html = readFileSync(join(__dirname, 'index.html'), 'utf8');
+  const start = html.indexOf('function cmpBarWidth(');
+  const end = html.indexOf('const cmpBar =');
+  assert.ok(start > 0 && end > start);
+  const ctx = {
+    devOf: (k, v) => (k === 'cosine' || k === 'top1') ? 1 - v : Math.abs(v),
+    tx: (zh) => zh,
+  };
+  vm.runInNewContext(html.slice(start, end), ctx);
+  assert.equal(ctx.cmpBarWidth(0.2487, 0.2487), '100.0%');
+  assert.equal(ctx.cmpBarWidth(0.0287, 0.2487), '11.5%');
+  assert.equal(ctx.cmpBarWidth(0, 0.2487), '0%');
+  assert.equal(ctx.cmpBarWidth(1e-9, 1.0), '2.0%');
+  assert.equal(ctx.cmpDeltaText('logprob_mae', 0.2487, 0.0287), '−88.5%');
+  assert.equal(ctx.cmpDeltaText('max_abs', 0.125, 0), '清零');
+  assert.equal(ctx.cmpDeltaText('cosine', 0.90, 0.998), '−98.0%');
+  assert.equal(ctx.cmpDeltaText('logprob_mae', 0.1, 0.1), '');
+});

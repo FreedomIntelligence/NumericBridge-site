@@ -94,6 +94,13 @@
     return [null, null];
   }
 
+  function unitFamily(unit) {
+    var u = String(unit || "").trim().toLowerCase();
+    if (u === "nat" || u === "nats" || u === "nat/token" || u === "nats/token" || u === "nats per token") return "nat";
+    if (u === "ratio" || u === "cosine" || u === "fraction" || u === "dimensionless" || u === "无量纲" || u === "1") return "dimensionless";
+    return u;
+  }
+
   var METRICS = [
     ["max_abs", rx("最大绝对误差|max(imum)? absolute (error|difference)"), "最大绝对误差", "lower"],
     ["rmse", rx("^rmse|均方根"), "RMSE", "lower"],
@@ -106,11 +113,52 @@
     // different quantity and must not share a column with a ratio.
     ["top1", rx("top-?1(?![0-9]).*(agreement fraction|一致率|一致比例)"), "Top-1 一致率", "higher"],
   ];
-  function metricKey(label) {
+  function metricKey(label, unit, id, value) {
     var low = (label || "").toLowerCase();
-    for (var i = 0; i < METRICS.length; i++)
-      if (METRICS[i][1].test(low)) return [METRICS[i][0], METRICS[i][2], METRICS[i][3]];
+    var text = (low + " " + String(id || "").toLowerCase()).trim();
+    var uFam = unitFamily(unit);
+    for (var i = 0; i < METRICS.length; i++) {
+      if (!METRICS[i][1].test(low)) continue;
+      var k = METRICS[i][0];
+      if (k === "max_abs" && /advantage/.test(text)) continue;
+      if (k === "logprob_mae" && /p99|max[-_ ]?abs|\bmax\b|rel/.test(low) && !/mae|平均绝对/.test(low)) continue;
+      return [k, METRICS[i][2], METRICS[i][3]];
+    }
+    var hasVal = isNum(value);
+    if (/logprob[-_ ]mae|mae[-_ ]logprob/.test(text) && (!unit || uFam === "nat") && (!hasVal || value >= 0))
+      return ["logprob_mae", "logprob MAE", "lower"];
+    if (/(?:^|[-_ ])cosine(?:$|[-_ ])/.test(text) && !/rmse|mae|diff|err/.test(text)
+        && (!unit || uFam === "dimensionless") && (!hasVal || (value >= -1 && value <= 1)))
+      return ["cosine", "余弦相似度", "higher"];
+    if (/top[-_ ]?(?:1(?![0-9])|one)[-_ ]agreement(?:[-_ ]fraction)?/.test(text)
+        && (!unit || uFam === "dimensionless") && (!hasVal || (value >= 0 && value <= 1)))
+      return ["top1", "Top-1 一致率", "higher"];
+    if (/nll[-_ ]abs(?:olute)?(?:[-_ ](?:error|difference))?/.test(text) && !/rel|ratio|fraction/.test(text)
+        && (!unit || uFam === "nat") && (!hasVal || value >= 0))
+      return ["nll_abs", "NLL 绝对差", "lower"];
+    if (/(?:^|[-_ ])max[-_ ]abs(?:olute)?(?:[-_ ](?:error|difference))?(?:$|[-_ ])/.test(text)
+        && !/rel|ratio|percent|norm|advantage|p99|logprob/.test(text)
+        && uFam !== "dimensionless" && !/^(?:count|positions?|tokens?|ms|runs?)$/.test(uFam)
+        && (!hasVal || value >= 0))
+      return ["max_abs", "最大绝对误差", "lower"];
+    if (/(?:^|[-_ ])rmse(?:$|[-_ ])/.test(text) && !/rel|ratio|percent|norm|p99|max|min|latency/.test(text)
+        && uFam !== "dimensionless" && (!hasVal || value >= 0))
+      return ["rmse", "RMSE", "lower"];
     return [null, null, null];
+  }
+  var SUBJECT_KEY_BY_NAME = {
+    "词表分布": "distribution", "目标分数": "score", "梯度": "gradient",
+    "参数/优化器更新": "update", "Checkpoint 往返": "checkpoint", "张量/激活": "tensor", "Loss": "loss",
+  };
+  function metricSubject(m, fallback) {
+    if (fallback === "Checkpoint 往返") return fallback;
+    var low = ((m.label || "") + " " + (m.id || "")).toLowerCase();
+    if (/logprob|\bnll\b/.test(low)) return "目标分数";
+    if (/grad|梯度/.test(low)) return "梯度";
+    if (/update|更新|optim|adamw|sgd|bias|merge/.test(low)) return "参数/优化器更新";
+    if (/logit|top[-_ ]?(?:1(?![0-9])|one)|词表/.test(low)) return "词表分布";
+    if (/hidden|activ|张量/.test(low)) return "张量/激活";
+    return fallback && fallback !== "未分类" ? fallback : null;
   }
 
   var FRAMEWORKS = ["vLLM", "SGLang", "Diffusers", "LMDeploy", "TRL", "PEFT", "verl",
@@ -464,7 +512,7 @@
 
   function deriveBoard(data, repairs, relations, upstream, searchIndex) {
     var evaluations = data.evaluations || [];
-    var rows = [], unclassified = {};
+    var rows = [], compareEntries = [], unclassified = {};
     var bump = function (k) { unclassified[k] = (unclassified[k] || 0) + 1; };
 
     evaluations.forEach(function (ev) {
@@ -484,7 +532,6 @@
           .concat(picked.map(function (s) { return s.label || ""; })).join(" ");
 
         var sub = match(SUBJECTS, text), subjectKey = sub[0], subject = sub[1];
-        if (!subjectKey) bump("subject");
 
         var kinds = new Set(picked.map(function (s) { return s._kind; }));
         var platforms = [];
@@ -498,9 +545,9 @@
           if (!axisKey) bump("axis");
         }
 
-        var metrics = {};
+        var metrics = {}, perSubMetrics = {};
         (cmp.metrics || []).forEach(function (m) {
-          var mk = metricKey(m.label || ""), key = mk[0], better = mk[2];
+          var mk = metricKey(m.label || "", m.unit || "", m.id || "", m.value), key = mk[0], better = mk[2];
           if (key === null || !isNum(m.value)) return;
           var value = Number(m.value), old = metrics[key];
           // Several source metrics can share one canonical id; keep the worst
@@ -509,7 +556,28 @@
               || (better === "lower" && value > old.value)
               || (better === "higher" && value < old.value))
             metrics[key] = { value: value, unit: m.unit || "", label: m.label || "", better: better };
+          var mSub = metricSubject(m, subject);
+          if (mSub) {
+            if (!perSubMetrics[mSub]) perSubMetrics[mSub] = {};
+            var prevSub = perSubMetrics[mSub][key];
+            if (prevSub === undefined
+                || (better === "lower" && value > prevSub)
+                || (better === "higher" && value < prevSub))
+              perSubMetrics[mSub][key] = value;
+          }
         });
+        if (!subjectKey) {
+          var inferredSubs = Object.keys(perSubMetrics);
+          if (inferredSubs.length) {
+            subject = inferredSubs[0];
+            subjectKey = SUBJECT_KEY_BY_NAME[subject] || null;
+          }
+          if (!subjectKey) bump("subject");
+        }
+        var compareSubjects = Object.keys(perSubMetrics);
+        if (compareSubjects.length) {
+          compareEntries.push({ platforms: platforms, bySubject: perSubMetrics });
+        }
 
         var observed = 0, expected = 0;
         (cmp.coverage || []).forEach(function (c) {
@@ -522,6 +590,7 @@
           eval_title: sanitizeDisplay(ev.title || ""), title: sanitizeDisplay(cmp.title || ev.title || ""),
           scope: sanitizeDisplay(cmp.scope || ""),
           subject: subject || "未分类", subject_key: subjectKey || "other",
+          compare_subjects: compareSubjects,
           axis: axis || "未分类", axis_key: axisKey || "other",
           platforms: platforms, pair: platforms.join(" ↔ ") || "—",
           frameworks: fws, metrics: metrics,
@@ -591,12 +660,6 @@
         s = s.replace(normPrefixPat, "").replace(normSuffixPat, "");
       } while (s !== prev);
       return s;
-    }
-    function unitFamily(unit) {
-      var u = String(unit || "").trim().toLowerCase();
-      if (u === "nat" || u === "nats" || u === "nat/token" || u === "nats per token") return "nat";
-      if (u === "ratio" || u === "cosine" || u === "fraction" || u === "dimensionless" || u === "无量纲" || u === "1") return "dimensionless";
-      return u;
     }
     var LIB_NAMES = {
       "huggingface/transformers": "Transformers", "transformers": "Transformers",
@@ -860,15 +923,18 @@
       return mostCommon(rows.map(function (r) { return r[field]; }));
     };
     // Compare view: per platform × subject × metric, how far that platform sat
-    // from its counterpart. The number describes the pair it took part in,
-    // never the platform on its own.
+    // from its counterpart. Route each canonical metric to its own subject so
+    // multi-subject evaluations populate every relevant subject cleanly.
     var agg = new Map();
-    rows.forEach(function (r) {
-      new Set(r.platforms).forEach(function (plat) {
-        Object.keys(r.metrics).forEach(function (key) {
-          var k = plat + "\u0000" + r.subject + "\u0000" + key;
-          if (!agg.has(k)) agg.set(k, []);
-          agg.get(k).push(r.metrics[key].value);
+    compareEntries.forEach(function (entry) {
+      new Set(entry.platforms).forEach(function (plat) {
+        Object.keys(entry.bySubject).forEach(function (subj) {
+          var subMetrics = entry.bySubject[subj];
+          Object.keys(subMetrics).forEach(function (key) {
+            var k = plat + "\u0000" + subj + "\u0000" + key;
+            if (!agg.has(k)) agg.set(k, []);
+            agg.get(k).push(subMetrics[key]);
+          });
         });
       });
     });
@@ -902,13 +968,14 @@
     // Enrich compare_repairs with paired baseline-to-after evaluation readings (one vote per evaluation per cell).
     function evalPairKeyAndSubject(pair, fallbackSubject) {
       var low = ((pair.label || "") + " " + (pair.id || "")).toLowerCase();
+      if (/advantage/.test(low)) return null;
       var uFam = unitFamily(pair.unit);
       var key = null;
       if (/logprob.*mae|mae.*logprob/.test(low) && uFam === "nat") key = "logprob_mae";
       else if (/cosine|余弦/.test(low) && uFam === "dimensionless") key = "cosine";
-      else if (/top-?1(?![0-9]).*(agreement|一致)/.test(low) && uFam === "dimensionless") key = "top1";
-      else if (/nll.*abs|abs.*nll|nll\s*绝对/.test(low) && uFam === "nat") key = "nll_abs";
-      else if (!/rel|ratio|percent|相对/.test(low) && uFam !== "dimensionless") {
+      else if (/top[-_ ]?(?:1(?![0-9])|one).*(agreement|一致)/.test(low) && uFam === "dimensionless") key = "top1";
+      else if (/nll.*abs|abs.*nll|nll\s*绝对/.test(low) && !/rel|ratio|fraction/.test(low) && uFam === "nat") key = "nll_abs";
+      else if (!/rel|ratio|percent|相对|logprob/.test(low) && uFam !== "dimensionless") {
         if (/max.*abs|最大绝对/.test(low)) key = "max_abs";
         else if (/\brmse\b|均方根/.test(low)) key = "rmse";
         else if (/\bl2\b/.test(low)) key = "l2";
@@ -919,14 +986,16 @@
       var subj = null;
       if (/logprob|\bnll\b/.test(low)) subj = "目标分数";
       else if (/grad|梯度/.test(low)) subj = "梯度";
-      else if (/update|更新|optim/.test(low)) subj = "参数/优化器更新";
-      else if (/logit|top-?1|词表/.test(low)) subj = "词表分布";
+      else if (/update|更新|optim|bias|merge|weight/.test(low)) subj = "参数/优化器更新";
+      else if (/logit|top[-_ ]?(?:1(?![0-9])|one)|词表/.test(low)) subj = "词表分布";
       else if (/hidden|tensor|activ|张量/.test(low)) subj = "张量/激活";
       else if (fallbackSubject && fallbackSubject !== "未分类") subj = fallbackSubject;
       return subj ? { subject: subj, key: key } : null;
     }
     var evalCompareBuckets = new Map();
     evaluations.forEach(function (ev) {
+      var accVerdict = ev.acceptance && ev.acceptance.verdict;
+      if (accVerdict === "fail") return;
       var pairs = matchBaselinePairs(ev);
       if (!pairs.length) return;
       var evPlatforms = [];
@@ -940,6 +1009,13 @@
       pairs.forEach(function (pair) {
         var meta = evalPairKeyAndSubject(pair, evSubj);
         if (!meta) return;
+        var higher = meta.key === "cosine" || meta.key === "top1";
+        var devB = higher ? 1 - pair.before : Math.abs(pair.before);
+        var devA = higher ? 1 - pair.after : Math.abs(pair.after);
+        // Skip already-exact 0->0 control checks that had no error to repair.
+        if (devB === 0 && devA === 0) return;
+        // Partial ("gap") runs only contribute metrics that actually improved.
+        if (accVerdict === "gap" && devA >= devB) return;
         evPlatforms.forEach(function (plat) {
           var ck = JSON.stringify([meta.subject, plat, meta.key]);
           if (!perCell.has(ck)) perCell.set(ck, []);

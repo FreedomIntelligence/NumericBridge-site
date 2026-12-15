@@ -1211,6 +1211,9 @@ a.dp-side:hover{border-color:var(--ink)}
 .cmp-table .low .cmp-bar i{background:var(--none)}
 .cmp-table .cmp-improved :is(.pv,.pn){color:var(--t0)}
 .cmp-table .cmp-improved .cmp-bar i{background:var(--t0)}
+.cmp-table .cmp-delta{font-weight:600}
+.cmp-table .cmp-unpaired{opacity:.58}
+.cmp-table .cmp-unpaired .cmp-bar i{background:var(--none)}
 .cmp-table [data-before] .pv{min-width:10ch}
 @media(prefers-reduced-motion:reduce){.cmp-switch-track::after,.cmp-table .cmp-bar i{transition:none}}
 .cmp-empty{padding:18px 0;color:var(--muted);font-size:13px}
@@ -1532,7 +1535,7 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 </aside>
 <div class="tip" id="tip" role="tooltip"></div>
 
-<script src="./board-data.js?v=v5-repairs-v3"></script>
+<script src="./board-data.js?v=v5-repairs-v4"></script>
 <script src="./search.js?v=search-v6"></script>
 <script src="./cases.js?v=cases-ux-v1"></script>
 <script src="./comparison-case-evidence.js?v=1"></script>
@@ -4304,7 +4307,7 @@ RENDER.compare = function renderCompare(h) {
         <button class="cmp-switch" type="button" id="cOptimize" role="switch" aria-checked="false" aria-controls="cTbl cCaseEffects"><span class="cmp-switch-track" aria-hidden="true"></span>${tx("显示优化效果", "Show optimization effect")}</button></header>
         <p class="cmp-empty" id="cEmpty" role="status" hidden></p>
         <div class="cmptbl" id="cTbl" role="region" aria-labelledby="cResultsTitle" tabindex="0"></div>
-        <p class="cmp-note">${tx("修复前后取同一批复验的均值。测试配置可能不同，读数不作硬件排名。", "Before and after use the same set of paired tests. Test configurations may differ; these readings do not rank hardware.")}</p>
+        <p class="cmp-note">${tx("条形长度按同行最大偏离线性缩放（越短越一致）；带“修复前/后”标签的为同一批复验均值，其余为未配对基线读数。测试配置可能不同，读数不作硬件排名。", "Bar lengths scale linearly to each row's largest deviation (shorter is closer). Labeled cells show paired before/after means; other cells remain baseline-only. Test configurations may differ; these readings do not rank hardware.")}</p>
         <div id="cCaseEffects" hidden></div>
       </section>
       <section class="cr-section" id="cRegister" aria-labelledby="cRegisterTitle">
@@ -4358,22 +4361,48 @@ function writeCmpQuery() {
   if (cmpRegisterRequested) query.set("section", "records");
   history.replaceState(history.state, "", `#/compare?${query}`);
 }
-const cmpBarWidth = d => `${Math.max(1.5, logPos(d)).toFixed(1)}%`;
-const cmpBar = d => `<span class="cmp-bar" aria-hidden="true"><i style="--bar:${cmpBarWidth(d)}"></i></span>`;
+function cmpBarWidth(d, rowMax) {
+  if (!Number.isFinite(d) || d <= 0 || !Number.isFinite(rowMax) || rowMax <= 0) return "0%";
+  return `${Math.max(2, Math.min(100, (d / rowMax) * 100)).toFixed(1)}%`;
+}
+function cmpDeltaText(metric, before, after) {
+  const devB = devOf(metric, before), devA = devOf(metric, after);
+  if (!Number.isFinite(devB) || !Number.isFinite(devA) || devB <= 0 || devA >= devB) return "";
+  if (devA === 0) return tx("清零", "0 dev");
+  const pct = (1 - devA / devB) * 100;
+  return pct >= 99.95 ? "−99.9%+" : `−${pct.toFixed(1)}%`;
+}
+const cmpBar = (d, rowMax) => `<span class="cmp-bar" aria-hidden="true"><i style="--bar:${cmpBarWidth(d, rowMax)}"></i></span>`;
 const cmpNoReading = () => `<td><span class="nod" title="${tx("无该指标", "No reading")}">—</span></td>`;
 function paintCmpOptimization() {
   const cells = $$("#cTbl [data-before][data-after]");
+  const unpaired = $$("#cTbl [data-unpaired]");
   const toggle = byId("cOptimize");
   toggle.setAttribute("aria-checked", String(CS.optimized));
   cmpEffects.setVisible(CS.optimized, CS.picks);
   for (const cell of cells) {
-    const { before, after, metric } = cell.dataset;
-    const value = Number(CS.optimized ? after : before);
+    const { before, after, metric, rowMax } = cell.dataset;
+    const bNum = Number(before), aNum = Number(after), maxDev = Number(rowMax);
+    const value = CS.optimized ? aNum : bNum;
     const deviation = devOf(metric, value);
-    cell.classList.toggle("cmp-improved", CS.optimized && deviation < devOf(metric, Number(before)));
-    $(".cmp-bar i", cell).style.setProperty("--bar", cmpBarWidth(deviation));
+    const improved = CS.optimized && deviation < devOf(metric, bNum);
+    cell.classList.toggle("cmp-improved", improved);
+    $(".cmp-bar i", cell).style.setProperty("--bar", cmpBarWidth(deviation, maxDev));
     $(".pv", cell).textContent = fmtNum(value);
     $(".cmp-phase", cell).textContent = CS.optimized ? tx("修复后", "After") : tx("修复前", "Before");
+    const deltaEl = $(".cmp-delta", cell);
+    if (deltaEl) {
+      const delta = improved ? cmpDeltaText(metric, bNum, aNum) : "";
+      deltaEl.textContent = delta ? ` · ${delta}` : "";
+    }
+  }
+  for (const cell of unpaired) {
+    cell.classList.toggle("cmp-unpaired", CS.optimized);
+    const tag = $(".cmp-unpaired-tag", cell);
+    if (tag) {
+      tag.hidden = !CS.optimized;
+      tag.textContent = CS.optimized ? ` · ${tx("仅基线", "baseline only")}` : "";
+    }
   }
 }
 function paintCmpTable() {
@@ -4391,12 +4420,27 @@ function paintCmpTable() {
   const body = metrics.map(m => {
     const lower = m.better === "lower";
     const direction = lower ? tx("越小越一致", "Lower is closer") : tx("越大越一致", "Higher is closer");
+    // Scale every bar in a metric row linearly against the largest deviation in
+    // that row (across both before and after states) so toggling keeps a fixed ruler.
+    let rowMax = 0;
+    for (const p of CS.picks) {
+      const pair = paired[p]?.[m.key];
+      if (pair) {
+        const db = devOf(m.key, pair.before), da = devOf(m.key, pair.after);
+        if (Number.isFinite(db) && db > rowMax) rowMax = db;
+        if (Number.isFinite(da) && da > rowMax) rowMax = da;
+      } else {
+        const c = bySub[p]?.[m.key];
+        const dm = c ? devOf(m.key, c.mean) : 0;
+        if (Number.isFinite(dm) && dm > rowMax) rowMax = dm;
+      }
+    }
     const cells = CS.picks.map(p => {
       const pair = paired[p]?.[m.key];
-      if (pair) return `<td data-metric="${m.key}" data-before="${pair.before}" data-after="${pair.after}">${cmpBar(devOf(m.key, pair.before))}<div class="pv"></div><div class="pn"><span class="cmp-phase"></span> <span>· n=${pair.n}</span></div></td>`;
+      if (pair) return `<td data-metric="${m.key}" data-before="${pair.before}" data-after="${pair.after}" data-row-max="${rowMax}">${cmpBar(devOf(m.key, pair.before), rowMax)}<div class="pv"></div><div class="pn"><span class="cmp-phase"></span><span class="cmp-delta"></span> <span>· n=${pair.n}</span></div></td>`;
       const c = bySub[p]?.[m.key];
       if (!c) return cmpNoReading();
-      return `<td${c.n < 3 ? ' class="low"' : ""}>${cmpBar(devOf(m.key, c.mean))}<div class="pv">${fmtNum(c.mean)}</div><div class="pn"><span>${tx("极值", "Extreme")} ${fmtNum(c.worst)}</span> <span>· n=${c.n}</span></div></td>`;
+      return `<td data-unpaired="1"${c.n < 3 ? ' class="low"' : ""}>${cmpBar(devOf(m.key, c.mean), rowMax)}<div class="pv">${fmtNum(c.mean)}</div><div class="pn"><span>${tx("极值", "Extreme")} ${fmtNum(c.worst)}</span> <span>· n=${c.n}</span><span class="cmp-unpaired-tag" hidden></span></div></td>`;
     }).join("");
     return `<tr><th scope="row">${esc(m.label)} <span class="direction" role="img" aria-label="${direction}" title="${direction}">${lower ? "↓" : "↑"}</span></th>${cells}</tr>`;
   }).join("");
@@ -4846,7 +4890,7 @@ RENDER.platform = function renderPlatform(h) {
 
   const cards = SUBJ.map(s => {
     const lead = subjMetric(s, p), st = lead ? CMP[s][p][lead] : null;
-    const srs = rs.filter(r => r.subject === s && r.metrics[lead]);
+    const srs = rs.filter(r => (r.subject === s || r.compare_subjects?.includes(s)) && r.metrics[lead]);
     if (!st || !srs.length) return `<div class="panel pcard empty"><div class="ph"><b>${esc(s)}</b></div><p class="note">未参与这类比较</p></div>`;
     const wr = srs.reduce((a, b) => devOf(lead, b.metrics[lead].value) > devOf(lead, a.metrics[lead].value) ? b : a);
     const m = MCOL[lead];
@@ -4919,7 +4963,7 @@ RENDER.platform = function renderPlatform(h) {
   byId("pRows").onclick = e => { const b = e.target.closest(".trow[data-id]"); if (b) openDrawer("row", b.dataset.id, top.map(r => r.id), null, b); };
   $$("#v-platform [data-open]").forEach(b => b.onclick = () => {
     const lead = b.dataset.lead;
-    const order = rs.filter(r => r.subject === b.dataset.subj && r.metrics[lead]).sort((x, y) => devOf(lead, y.metrics[lead].value) - devOf(lead, x.metrics[lead].value)).map(r => r.id);
+    const order = rs.filter(r => (r.subject === b.dataset.subj || r.compare_subjects?.includes(b.dataset.subj)) && r.metrics[lead]).sort((x, y) => devOf(lead, y.metrics[lead].value) - devOf(lead, x.metrics[lead].value)).map(r => r.id);
     openDrawer("row", b.dataset.open, order, null, b);
   });
   $$("#v-platform [data-partner]").forEach(b => b.onclick = () => {
