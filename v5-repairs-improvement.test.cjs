@@ -298,6 +298,8 @@ test('compare bar width scales linearly to row max and emits clear delta labels'
   assert.equal(ctx.cmpBarWidth(0.0287, 0.2487), '11.5%');
   assert.equal(ctx.cmpBarWidth(0, 0.2487), '0%');
   assert.equal(ctx.cmpBarWidth(1e-9, 1.0), '2.0%');
+  // Machine-epsilon noise rows (e.g. cosine=0.999999 across all platforms) stay near-zero instead of drawing a 100% bar.
+  assert.equal(ctx.cmpBarWidth(1e-6, 1e-6), '2.0%');
   assert.equal(ctx.cmpDeltaText('logprob_mae', 0.2487, 0.0287), '−88.5%');
   assert.equal(ctx.cmpDeltaText('max_abs', 0.125, 0), '清零');
   assert.equal(ctx.cmpDeltaText('cosine', 0.90, 0.998), '−98.0%');

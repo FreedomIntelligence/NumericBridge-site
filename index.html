@@ -4363,7 +4363,8 @@ function writeCmpQuery() {
 }
 function cmpBarWidth(d, rowMax) {
   if (!Number.isFinite(d) || d <= 0 || !Number.isFinite(rowMax) || rowMax <= 0) return "0%";
-  return `${Math.max(2, Math.min(100, (d / rowMax) * 100)).toFixed(1)}%`;
+  const scale = Math.max(rowMax, 1e-4);
+  return `${Math.max(2, Math.min(100, (d / scale) * 100)).toFixed(1)}%`;
 }
 function cmpDeltaText(metric, before, after) {
   const devB = devOf(metric, before), devA = devOf(metric, after);
