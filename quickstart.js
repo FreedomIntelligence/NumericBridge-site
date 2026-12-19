@@ -26,6 +26,8 @@
   const advBody = get('qs-adv-body');
   const advSummary = get('qs-adv-summary');
   const progressPill = get('qs-progress');
+  const checklist = get('qs-checklist');
+  const frameState = get('qs-frame-state');
   const metaBar = get('qs-meta-bar');
   const resetBtn = get('qs-reset');
   const preview = get('prompt');
@@ -194,19 +196,48 @@
       advSummary.innerHTML = pills.join('');
     }
 
-    if (progressPill) {
-      const groups = new Map();
-      for (const field of fields) {
-        const key = field.type === 'radio' ? field.name : field.id;
-        const ok = field.type === 'radio' ? (groups.get(key) || field.checked) : Boolean(!field.validity.valueMissing && field.value.trim());
-        groups.set(key, ok);
+    const groups = new Map();
+    for (const field of fields) {
+      const key = field.type === 'radio' ? field.name : field.id;
+      const prev = groups.get(key);
+      const ok = field.type === 'radio' ? ((prev && prev.ok) || field.checked) : Boolean(!field.validity.valueMissing && field.value.trim());
+      if (!prev) {
+        groups.set(key, {key, field, ok, label: fieldName(field)});
+      } else {
+        prev.ok = ok;
       }
-      const total = groups.size;
-      const done = Array.from(groups.values()).filter(Boolean).length;
-      progressPill.textContent = done === total
+    }
+    const items = Array.from(groups.values());
+    const total = items.length;
+    const done = items.filter(item => item.ok).length;
+    const ready = total > 0 && done === total;
+
+    if (progressPill) {
+      progressPill.textContent = ready
         ? text(`${done} / ${total} 就绪`, `${done} / ${total} Ready`)
         : `${done} / ${total}`;
-      if (progressPill.classList) progressPill.classList.toggle('is-ready', done === total);
+      if (progressPill.classList) progressPill.classList.toggle('is-ready', ready);
+    }
+
+    if (frameState) {
+      frameState.textContent = ready
+        ? text('已就绪 · 可复制', 'Ready to copy')
+        : text(`待填齐 ${total - done} 项必填`, `${total - done} required left`);
+      if (frameState.classList) frameState.classList.toggle('is-ready', ready);
+    }
+
+    if (checklist) {
+      checklist.hidden = ready;
+      if (ready) {
+        checklist.innerHTML = '';
+      } else {
+        const nextKey = missing ? (missing.type === 'radio' ? missing.name : missing.id) : '';
+        checklist.innerHTML = items.map(item => {
+          const cls = item.ok ? 'check-chip is-done' : (item.key === nextKey ? 'check-chip is-next' : 'check-chip');
+          const mark = item.ok ? '✓' : '○';
+          return `<button type="button" class="${cls}" data-focus-key="${escapeHtml(item.key)}"><span class="chip-mark">${mark}</span><span>${escapeHtml(item.label)}</span></button>`;
+        }).join('');
+      }
     }
 
     if (metaBar) {
@@ -268,6 +299,15 @@
     refreshPrompt();
   }
 
+  if (checklist) {
+    checklist.addEventListener('click', event => {
+      const btn = event.target?.closest?.('[data-focus-key]');
+      if (!btn) return;
+      const key = btn.dataset.focusKey;
+      const target = get(key) || form.querySelector(`[name="${key}"]`);
+      if (target && typeof target.focus === 'function') target.focus();
+    });
+  }
   if (advToggle && advBody) {
     advToggle.addEventListener('click', () => {
       const open = advToggle.getAttribute('aria-expanded') === 'true';

@@ -8,8 +8,8 @@
   <title>快速开始 · NumericBridge</title>
   <meta name="theme-color" content="#f7f5f2">
   <link rel="stylesheet" href="./site-header.css?v=1">
-  <link rel="stylesheet" href="./quickstart.css?v=11">
-  <script defer src="./quickstart.js?v=16"></script>
+  <link rel="stylesheet" href="./quickstart.css?v=13">
+  <script defer src="./quickstart.js?v=17"></script>
   <link rel="icon" type="image/x-icon" href="./assets/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" href="./assets/favicon.png" sizes="96x96">
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" sizes="any">
@@ -21,17 +21,20 @@
   <main class="wrap">
     <header class="intro">
       <div class="intro-row">
-        <div>
-          <p class="eyebrow" data-en="Prompt Builder · Runs 100% Locally">提示词生成器 · 全程本页本地生成</p>
+        <div class="intro-copy">
+          <p class="eyebrow" data-en="Prompt Builder · Local-Only Workbench">提示词工作台 · 本页本地生成</p>
           <h1 data-en="Quick Start">快速开始</h1>
-          <p data-en="Fill in the 5 essentials below to generate a structured, ready-to-run prompt for Codex, Claude Code, or any coding agent.">填齐下方 5 项核心信息，即可生成结构化、可直接粘贴给 Codex / Claude Code 等编程助手执行的初始化提示词。</p>
+          <p class="intro-desc" data-en="Fill in the 5 essentials to generate a structured, ready-to-run prompt for Codex, Claude Code, or any coding agent.">填齐 5 项核心条件，实时生成结构化、可直接粘贴给 Codex / Claude Code 等编程助手执行的初始化提示词。</p>
+        </div>
+        <div class="intro-badge-group" aria-hidden="true">
+          <span class="local-badge"><i class="status-dot"></i><span data-en="Runs 100% locally · Zero upload">全程本地生成 · 零上传</span></span>
         </div>
       </div>
     </header>
     <noscript><p>请启用 JavaScript 生成提示词，或使用<a href="https://github.com/FreedomIntelligence/NumericBridge/blob/main/skills/numericbridge/references/prompt-template.md">中英双语任务模板 / Task template</a>。</p></noscript>
 
     <div class="workspace">
-      <section class="panel" aria-labelledby="requirements-title">
+      <section class="panel config-panel" aria-labelledby="requirements-title">
         <div class="section-head">
           <div class="section-title-wrap">
             <span class="step-num">1</span>
@@ -47,7 +50,7 @@
 
             <fieldset class="choice-group wide">
               <legend data-en="Workload">任务类型</legend>
-              <div class="choices card-choices">
+              <div class="choices card-choices workload-choices">
                 <label class="opt-card"><input type="radio" name="workload" value="inference" required><span data-en="Inference">推理</span></label>
                 <label class="opt-card"><input type="radio" name="workload" value="sft" required><span data-en="Supervised fine-tuning (SFT)">监督微调（SFT）</span></label>
                 <label class="opt-card"><input type="radio" name="workload" value="rl" required><span data-en="Reinforcement learning (RL)">强化学习（RL）</span></label>
@@ -93,7 +96,7 @@
               </label>
               <div id="contributor-credit-block" class="credit-block">
                 <label for="contributor-handle"><span data-en="Contributor attribution (GitHub @handle recommended)">投稿人署名（推荐填 GitHub 账号）</span><em class="opt-tag accent-tag" data-en="Recommended">推荐</em></label>
-                <input id="contributor-handle" type="text" placeholder="例如：@your-github-handle（留空则匿名；社区转提上游 PR 时会自动带上署名）" data-en-placeholder="For example, @your-github-handle (leave blank for anonymous; credited when maintainers file upstream PRs)">
+                <input id="contributor-handle" type="text" placeholder="@your-github-handle（留空匿名，转提上游 PR 时自动署名）" data-en-placeholder="@your-github-handle (blank for anonymous; credited on upstream PRs)">
               </div>
             </fieldset>
           </div>
@@ -106,13 +109,13 @@
             <div class="fields optional-fields">
               <div class="field-block">
                 <label for="model-source"><span data-en="Model path or download URL">模型路径 / 下载地址</span><em class="opt-tag" data-en="Optional">选填</em></label>
-                <input id="model-source" type="text" placeholder="/data/models/Qwen3-0.6B 或 HF URL" data-en-placeholder="/data/models/Qwen3-0.6B or HF URL">
+                <input id="model-source" type="text" placeholder="/data/models/Qwen3-0.6B 或 HF 链接" data-en-placeholder="/data/models/Qwen3-0.6B or HF URL">
               </div>
               <div class="field-block">
                 <label for="limits"><span data-en="Resources and constraints">可用资源与限制</span><em class="opt-tag" data-en="Optional">选填</em></label>
-                <input id="limits" type="text" placeholder="例如：限用 1 张卡、2 小时内" data-en-placeholder="e.g., 1 card only, 2-hour cap">
+                <input id="limits" type="text" placeholder="限用 1 张卡、2 小时内" data-en-placeholder="1 card only, 2-hour cap">
               </div>
-              <p class="field-hint wide info-strip" data-en="Tip: Large checkpoints and video models take time to download and some nodes are offline. Pre-downloading weights to local or shared storage avoids timeouts.">提示：大模型 / 视频模型下载耗时较长，且部分节点无外网；建议提前下载权重到本地或共享目录并填入路径，避免超时。</p>
+              <p class="field-hint wide info-note" data-en="Tip: Pre-downloading large or video weights to local/shared storage avoids download timeouts on offline nodes.">提示：大模型 / 视频权重建议提前下载到本地或共享目录并填入路径，避免离线节点超时。</p>
               <div class="wide field-block">
                 <label for="custom-requirements"><span data-en="Custom requirements">客制化需求</span><em class="opt-tag" data-en="Optional">选填</em></label>
                 <textarea id="custom-requirements" rows="2" placeholder="例如：重点比对 DiT 第 0/15/30 步 latent 与 SSIM；仅做评测不改代码" data-en-placeholder="For example, compare DiT steps 0/15/30 latents and SSIM; measure-only without repairs"></textarea>
@@ -156,43 +159,67 @@
         </form>
       </section>
 
-      <section class="panel preview" aria-labelledby="prompt-title">
-        <div class="preview-heading">
-          <h2 id="prompt-title" data-en="Your prompt">生成的提示词</h2>
-          <div class="preview-actions">
-            <button id="qs-reset" type="button" class="ghost" data-en="Reset">重置</button>
-            <button id="qs-copy" type="button" class="primary" disabled data-en="Copy prompt">复制提示词</button>
+      <div class="preview-rail">
+        <section class="panel preview" aria-labelledby="prompt-title">
+          <div class="preview-heading">
+            <div class="section-title-wrap">
+              <span class="output-tag" aria-hidden="true">XML</span>
+              <h2 id="prompt-title" data-en="Your prompt">生成的提示词</h2>
+            </div>
+            <div class="preview-actions">
+              <button id="qs-reset" type="button" class="ghost" data-en="Reset">重置</button>
+              <button id="qs-copy" type="button" class="primary" disabled data-en="Copy prompt">复制提示词</button>
+            </div>
           </div>
-        </div>
-        <div id="qs-meta-bar" class="meta-bar" aria-live="polite"></div>
-        <textarea id="prompt" readonly rows="17" aria-labelledby="prompt-title" aria-describedby="qs-status" placeholder="填齐左侧 5 项必填信息后，这里会自动生成结构化提示词。" data-en-placeholder="Your structured prompt will appear here once the 5 required fields on the left are complete."></textarea>
-        <div class="preview-foot">
-          <p class="note" data-en="Generated locally in this tab — nothing is sent to any server.">提示词在当前标签页本地生成，不会上传到任何服务器。</p>
-          <p id="qs-status" role="status" aria-live="polite"></p>
-        </div>
-      </section>
-    </div>
 
-    <section class="guide" aria-labelledby="guide-title">
-      <h2 id="guide-title" data-en="Use your prompt">如何使用提示词</h2>
-      <div class="guide-steps">
-        <article class="guide-card">
-          <span class="guide-idx">01</span>
-          <h3 data-en="Configure once">一次配齐条件与授权</h3>
-          <p data-en="Fill the 5 essentials, set your optional GitHub attribution and plugins, and inspect the live preview on the right.">填齐 5 项核心条件，按需设置投稿署名与扩展插件，右侧实时生成完整提示词。</p>
-        </article>
-        <article class="guide-card">
-          <span class="guide-idx">02</span>
-          <h3 data-en="Start a fresh session">新建 Agent 会话</h3>
-          <p data-en="Click “Copy prompt”, start a new conversation in a coding agent such as Codex or Claude Code, then paste and send the prompt as your first message.">点击「复制提示词」，在 Codex、Claude Code 等编程助手中新建会话，把提示词作为第一条消息粘贴并发送。</p>
-        </article>
-        <article class="guide-card">
-          <span class="guide-idx">03</span>
-          <h3 data-en="Run from the right host">从对应目录启动</h3>
-          <p data-en="To run the task, open the conversation in the project directory that can access the platforms you specified.">执行任务时，从能访问所填算力平台的项目目录打开会话。</p>
-        </article>
+          <div id="qs-checklist" class="checklist-bar" aria-label="Required field progress"></div>
+          <div id="qs-meta-bar" class="meta-bar" aria-live="polite"></div>
+
+          <div class="prompt-frame">
+            <div class="prompt-frame-bar" aria-hidden="true">
+              <span class="frame-file">numericbridge_request.xml</span>
+              <span id="qs-frame-state" class="frame-state" data-en="Waiting for inputs">待填齐必填项</span>
+            </div>
+            <textarea id="prompt" readonly rows="18" aria-labelledby="prompt-title" aria-describedby="qs-status" placeholder="填齐左侧 5 项必填信息后，这里会自动生成结构化提示词。" data-en-placeholder="Your structured prompt will appear here once the 5 required fields on the left are complete."></textarea>
+          </div>
+
+          <div class="preview-foot">
+            <p class="note" data-en="Generated locally in this tab — nothing is sent to any server.">提示词在当前标签页本地生成，不会上传到任何服务器。</p>
+            <p id="qs-status" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+
+        <section class="panel guide" aria-labelledby="guide-title">
+          <div class="guide-head">
+            <h2 id="guide-title" data-en="Use your prompt">如何使用提示词</h2>
+            <span class="guide-sub" data-en="3 steps to run">3 步启动</span>
+          </div>
+          <ol class="guide-steps">
+            <li class="guide-item">
+              <span class="guide-idx">01</span>
+              <div class="guide-copy">
+                <h3 data-en="Configure once">一次配齐条件与授权</h3>
+                <p data-en="Fill the 5 essentials, set your optional GitHub attribution and plugins, and inspect the live preview above.">填齐 5 项核心条件，按需设置投稿署名与扩展插件，上方实时生成完整提示词。</p>
+              </div>
+            </li>
+            <li class="guide-item">
+              <span class="guide-idx">02</span>
+              <div class="guide-copy">
+                <h3 data-en="Start a fresh session">新建 Agent 会话</h3>
+                <p data-en="Click “Copy prompt”, start a new conversation in a coding agent such as Codex or Claude Code, then paste and send the prompt as your first message.">点击「复制提示词」，在 Codex、Claude Code 等编程助手中新建会话，把提示词作为第一条消息粘贴并发送。</p>
+              </div>
+            </li>
+            <li class="guide-item">
+              <span class="guide-idx">03</span>
+              <div class="guide-copy">
+                <h3 data-en="Run from the right host">从对应目录启动</h3>
+                <p data-en="To run the task, open the conversation in the project directory that can access the platforms you specified.">执行任务时，从能访问所填算力平台的项目目录打开会话。</p>
+              </div>
+            </li>
+          </ol>
+        </section>
       </div>
-    </section>
+    </div>
   </main>
 </body>
 </html>
