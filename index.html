@@ -198,15 +198,15 @@ br.d{display:inline}
 .home-tagline strong{font-weight:650}
 .home-description{max-width:860px;margin:18px auto 0;color:var(--muted);font-size:15px;line-height:1.8;text-wrap:balance}
 .home-affiliations{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px;margin:24px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px}
-.home-links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:22px 0 0}
-.home-link{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font-size:13px;font-weight:500;line-height:1.25;white-space:nowrap;transition:border-color .15s,color .15s,background .15s,transform .15s}
-.home-link svg{width:14px;height:14px;flex:none}
-.home-link .mono-id{font:500 11.5px/1 var(--mono);color:var(--muted)}
-.home-link:hover{border-color:var(--ink);transform:translateY(-1px)}
-.home-link.primary{border-color:var(--red-line);background:var(--red-soft);color:var(--red)}
-.home-link.primary .mono-id{color:var(--red)}
-.home-link.primary:hover{border-color:var(--red);background:var(--red);color:#fff}
-.home-link.primary:hover .mono-id{color:#fff}
+.home-paper-wrap{display:flex;justify-content:center;margin:20px 0 0}
+.home-paper{display:inline-flex;align-items:stretch;max-width:100%;border:1px solid var(--line);border-radius:999px;background:var(--paper);overflow:hidden}
+.home-paper a{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;font-size:12.5px;font-weight:500;line-height:1;color:var(--muted);white-space:nowrap;transition:background .15s,color .15s}
+.home-paper a+a{border-left:1px solid var(--hair)}
+.home-paper a:hover{background:var(--wash);color:var(--ink)}
+.home-paper a.hp-arxiv{padding-inline:14px;background:var(--red-soft);color:var(--red);font:500 12.5px/1 var(--mono)}
+.home-paper a.hp-arxiv:hover{background:var(--red);color:#fff}
+.home-paper svg{width:14px;height:14px;flex:none}
+.boot-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:22px 0 0}
 .home-workflow{margin:0 auto}
 .home-coverage,.home-results{margin-top:48px}
 .home-section-title{position:relative;min-width:0;padding-inline-start:14px;color:var(--ink);font-size:32px;font-weight:650;line-height:1.25}
@@ -258,8 +258,9 @@ br.d{display:inline}
   .home-intro .h1{font-size:40px}
   .home-tagline{margin-top:8px;font-size:18px}
   .home-affiliations{margin-top:16px;gap:5px 14px;font-size:13px}
-  .home-links{margin-top:16px;gap:8px}
-  .home-link{min-height:34px;padding:0 12px;font-size:12.5px}
+  .home-paper-wrap{margin-top:16px}
+  .home-paper a{min-height:32px;padding:0 10px;font-size:12px}
+  .home-paper a.hp-arxiv{padding-inline:11px;font-size:12px}
   .home-coverage,.home-results{margin-top:34px}
   .home-section-title{font-size:26px}
   .home-resources{margin:34px 0}
@@ -1517,7 +1518,7 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
     <h1 class="h1" id="bootTitle">NumericBridge</h1>
     <p class="home-tagline" id="bootTagline">面向推理、训练与强化学习的<strong>跨栈精度对齐</strong>框架与协作社区</p>
     <p class="home-description" id="bootDescription">汇集 GPU、NPU 等硬件与软件栈的数值差异案例、评测结果、修复证据和上游贡献，支持问题复现、定位与精度对齐。</p>
-    <div class="home-links">
+    <div class="boot-actions">
       <a class="btn primary home-start" id="bootStart" href="./quickstart.html">快速开始 <span aria-hidden="true">→</span></a>
       <a class="btn" href="https://arxiv.org/abs/2612.41334" target="_blank" rel="noopener">arXiv:2612.41334 <span aria-hidden="true">↗</span></a>
     </div>
@@ -2660,11 +2661,12 @@ RENDER[""] = function renderHome() {
       <p class="home-tagline">${tx('面向推理、训练与强化学习的<strong>跨栈精度对齐</strong>框架与协作社区', 'A framework and collaborative community for <strong>cross-stack precision alignment</strong> in inference, training, and reinforcement learning')}</p>
       <p class="home-description">${tx("汇集 GPU、NPU 等硬件与软件栈的数值差异案例、评测结果、修复证据和上游贡献，支持问题复现、定位与精度对齐。", "Explore numerical differences, evaluation results, repair evidence, and upstream contributions across GPU, NPU, and other hardware and software stacks to reproduce, diagnose, and align precision.")}</p>
       <ul class="home-affiliations" aria-label="${tx("参与机构", "Participating institutions")}">${institutions.map(name => `<li>${esc(name)}</li>`).join("")}</ul>
-      <div class="home-links" aria-label="${tx("项目入口", "Project links")}">
-        <a class="home-link primary" href="${PAPER_ARXIV_URL}" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.75h5.25L12.75 5.25v9a.75.75 0 0 1-.75.75H4a.75.75 0 0 1-.75-.75V2.5A.75.75 0 0 1 4 1.75Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M9 1.75V5.5h3.75M5.5 8.5h5M5.5 11.25h3.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${tx("论文", "Paper")}</span><span class="mono-id">arXiv:${PAPER_ARXIV_ID}</span></a>
-        <a class="home-link" href="${PAPER_PDF_URL}" target="_blank" rel="noopener"><span>PDF</span><span aria-hidden="true">↗</span></a>
-        <a class="home-link" href="https://github.com/FreedomIntelligence/NumericBridge" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.49-2.7-.94-2.7-.94-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.87c.68 0 1.36.09 2 .27 1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.55.73.55 1.48v2.19c0 .21.14.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
-        <a class="home-link" href="#/cite"><span>${tx("引用论文", "Cite")}</span></a>
+      <div class="home-paper-wrap">
+        <div class="home-paper" role="group" aria-label="${tx("论文与引用", "Paper and citation")}">
+          <a class="hp-arxiv" href="${PAPER_ARXIV_URL}" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.75h5.25L12.75 5.25v9a.75.75 0 0 1-.75.75H4a.75.75 0 0 1-.75-.75V2.5A.75.75 0 0 1 4 1.75Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M9 1.75V5.5h3.75M5.5 8.5h5M5.5 11.25h3.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg><span>arXiv:${PAPER_ARXIV_ID}</span></a>
+          <a href="${PAPER_PDF_URL}" target="_blank" rel="noopener"><span>PDF</span><span aria-hidden="true">↗</span></a>
+          <a href="#/cite"><span>${tx("引用", "Cite")}</span></a>
+        </div>
       </div>
     </header>
     <section class="home-workflow" aria-label="${tx("适配流程", "Adaptation workflow")}" data-ol="${tx("流程概览", "Workflow")}">${sceneFlowHtml()}</section>
