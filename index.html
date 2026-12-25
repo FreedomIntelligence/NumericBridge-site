@@ -203,7 +203,7 @@ br.d{display:inline}
 .home-paper a{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;font-size:12.5px;font-weight:500;line-height:1;color:var(--muted);white-space:nowrap;transition:background .15s,color .15s}
 .home-paper a+a{border-left:1px solid var(--hair)}
 .home-paper a:hover{background:var(--wash);color:var(--ink)}
-.home-paper a.hp-arxiv{padding-inline:14px;background:var(--red-soft);color:var(--red);font:500 12.5px/1 var(--mono)}
+.home-paper a.hp-arxiv{padding-inline:14px;background:var(--red-soft);color:var(--red);font-weight:500}
 .home-paper a.hp-arxiv:hover{background:var(--red);color:#fff}
 .home-paper svg{width:14px;height:14px;flex:none}
 .boot-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:22px 0 0}
@@ -2639,7 +2639,6 @@ const MCP_ENDPOINT = "https://numericbridge.com/mcp";
 const MCP_CONTRIBUTION = "python -B -m community.mcp_submission";
 const PAPER_ARXIV_ID = "2612.41334";
 const PAPER_ARXIV_URL = "https://arxiv.org/abs/2612.41334";
-const PAPER_PDF_URL = "https://arxiv.org/pdf/2612.41334";
 const PAPER_TITLE = "NumericBridge: Mitigating Numerical Discrepancies in Existing GPU and NPU Stacks at Scale";
 const PAPER_AUTHORS_BIB = "Xinyuan Xie and Zheng Yu and Ruijie Zhang and Yibo Feng and Peizheng Yuan and Yexing Zhang and Xinfei Deng and Shuncai Wang and Liang Zhang and Tian Ding and Xiang Li and Bingyi Jing and Benyou Wang";
 const PAPER_AUTHORS_TXT = "Xinyuan Xie, Zheng Yu, Ruijie Zhang, Yibo Feng, Peizheng Yuan, Yexing Zhang, Xinfei Deng, Shuncai Wang, Liang Zhang, Tian Ding, Xiang Li, Bingyi Jing, and Benyou Wang";
@@ -2662,10 +2661,10 @@ RENDER[""] = function renderHome() {
       <p class="home-description">${tx("汇集 GPU、NPU 等硬件与软件栈的数值差异案例、评测结果、修复证据和上游贡献，支持问题复现、定位与精度对齐。", "Explore numerical differences, evaluation results, repair evidence, and upstream contributions across GPU, NPU, and other hardware and software stacks to reproduce, diagnose, and align precision.")}</p>
       <ul class="home-affiliations" aria-label="${tx("参与机构", "Participating institutions")}">${institutions.map(name => `<li>${esc(name)}</li>`).join("")}</ul>
       <div class="home-paper-wrap">
-        <div class="home-paper" role="group" aria-label="${tx("论文与引用", "Paper and citation")}">
-          <a class="hp-arxiv" href="${PAPER_ARXIV_URL}" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.75h5.25L12.75 5.25v9a.75.75 0 0 1-.75.75H4a.75.75 0 0 1-.75-.75V2.5A.75.75 0 0 1 4 1.75Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M9 1.75V5.5h3.75M5.5 8.5h5M5.5 11.25h3.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg><span>arXiv:${PAPER_ARXIV_ID}</span></a>
-          <a href="${PAPER_PDF_URL}" target="_blank" rel="noopener"><span>PDF</span><span aria-hidden="true">↗</span></a>
-          <a href="#/cite"><span>${tx("引用", "Cite")}</span></a>
+        <div class="home-paper" role="group" aria-label="${tx("论文、代码与引用", "Paper, code, and citation")}">
+          <a class="hp-arxiv" href="${PAPER_ARXIV_URL}" target="_blank" rel="noopener" title="arXiv:${PAPER_ARXIV_ID}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.75h5.25L12.75 5.25v9a.75.75 0 0 1-.75.75H4a.75.75 0 0 1-.75-.75V2.5A.75.75 0 0 1 4 1.75Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M9 1.75V5.5h3.75M5.5 8.5h5M5.5 11.25h3.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${tx("论文", "Paper")}</span></a>
+          <a href="https://github.com/FreedomIntelligence/NumericBridge" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.49-2.7-.94-2.7-.94-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.87c.68 0 1.36.09 2 .27 1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.55.73.55 1.48v2.19c0 .21.14.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+          <a href="#/cite"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5h3v3h-3v-3Zm0 0c0-2.1 1-3.5 2.75-4M9.5 8.5h3v3h-3v-3Zm0 0c0-2.1 1-3.5 2.75-4" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${tx("引用", "Cite")}</span></a>
         </div>
       </div>
     </header>
@@ -2709,8 +2708,7 @@ RENDER[""] = function renderHome() {
           <div class="cc-meta">
             <span>arXiv:${PAPER_ARXIV_ID} · cs.AI</span>
             <span class="cc-meta-links">
-              <a href="${PAPER_ARXIV_URL}" target="_blank" rel="noopener">${tx("arXiv 摘要页", "arXiv abstract")} <span aria-hidden="true">↗</span></a>
-              <a href="${PAPER_PDF_URL}" target="_blank" rel="noopener">PDF <span aria-hidden="true">↗</span></a>
+              <a href="${PAPER_ARXIV_URL}" target="_blank" rel="noopener">arXiv <span aria-hidden="true">↗</span></a>
             </span>
           </div>
         </div>
