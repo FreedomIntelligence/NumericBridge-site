@@ -58,8 +58,9 @@
   white-space: nowrap; cursor: pointer; background: transparent; color: var(--nav-muted);
 }
 .site .site-control:hover { color: var(--nav-ink); border-color: var(--nav-ink); }
-.site .github-link { border-color: transparent; }
-.site .github-link svg { width: 16px; height: 16px; fill: currentColor; }
+.site .arxiv-link, .site .github-link { border-color: transparent; }
+.site .arxiv-link svg { width: 15px; height: 15px; flex: none; }
+.site .github-link svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
 .site #theme { min-width: 36px; font-size: 16px; }
 .site #langBtn { min-width: 36px; }
 .site .quickstart-link { padding-inline: 15px; border-color: transparent; background: #c92336; color: #fff; font-weight: 600; }
@@ -74,8 +75,8 @@
 @media (max-width: 860px) { .site-bar { width: calc(100% - 32px); } }
 @media (max-width: 580px) {
   .site-brand { gap: 6px; }
-  .site-brand small, .site .github-label, .site .csv-label { display: none; }
-  .site .github-link, .site #csv, .site #langBtn, .site #theme { width: 32px; min-width: 32px; padding-inline: 0; }
+  .site-brand small, .site .arxiv-label, .site .github-label, .site .csv-label { display: none; }
+  .site .arxiv-link, .site .github-link, .site #csv, .site #langBtn, .site #theme { width: 32px; min-width: 32px; padding-inline: 0; }
   .site-actions { gap: 4px; }
   .site .quickstart-link { padding-inline: 10px; }
   .site-nav { gap: 18px; }

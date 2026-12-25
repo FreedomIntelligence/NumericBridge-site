@@ -30,6 +30,10 @@
   "inLanguage": [
     "zh-CN",
     "en"
+  ],
+  "sameAs": [
+    "https://github.com/FreedomIntelligence/NumericBridge",
+    "https://arxiv.org/abs/2612.41334"
   ]
 }
 </script>
@@ -41,7 +45,7 @@
 try { const t = localStorage.getItem("nf-theme"); if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
 document.documentElement.classList.add("js");
 </script>
-<link rel="stylesheet" href="./site-header.css?v=1">
+<link rel="stylesheet" href="./site-header.css?v=2">
 <link rel="stylesheet" href="./cases.css?v=cases-ux-v1">
 <link rel="stylesheet" href="./comparison-register.css?v=1">
 <link rel="stylesheet" href="./comparison-effects.css?v=2">
@@ -194,6 +198,15 @@ br.d{display:inline}
 .home-tagline strong{font-weight:650}
 .home-description{max-width:860px;margin:18px auto 0;color:var(--muted);font-size:15px;line-height:1.8;text-wrap:balance}
 .home-affiliations{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px;margin:24px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px}
+.home-links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:22px 0 0}
+.home-link{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font-size:13px;font-weight:500;line-height:1.25;white-space:nowrap;transition:border-color .15s,color .15s,background .15s,transform .15s}
+.home-link svg{width:14px;height:14px;flex:none}
+.home-link .mono-id{font:500 11.5px/1 var(--mono);color:var(--muted)}
+.home-link:hover{border-color:var(--ink);transform:translateY(-1px)}
+.home-link.primary{border-color:var(--red-line);background:var(--red-soft);color:var(--red)}
+.home-link.primary .mono-id{color:var(--red)}
+.home-link.primary:hover{border-color:var(--red);background:var(--red);color:#fff}
+.home-link.primary:hover .mono-id{color:#fff}
 .home-workflow{margin:0 auto}
 .home-coverage,.home-results{margin-top:48px}
 .home-section-title{position:relative;min-width:0;padding-inline-start:14px;color:var(--ink);font-size:32px;font-weight:650;line-height:1.25}
@@ -245,6 +258,8 @@ br.d{display:inline}
   .home-intro .h1{font-size:40px}
   .home-tagline{margin-top:8px;font-size:18px}
   .home-affiliations{margin-top:16px;gap:5px 14px;font-size:13px}
+  .home-links{margin-top:16px;gap:8px}
+  .home-link{min-height:34px;padding:0 12px;font-size:12.5px}
   .home-coverage,.home-results{margin-top:34px}
   .home-section-title{font-size:26px}
   .home-resources{margin:34px 0}
@@ -521,12 +536,17 @@ a.plink:hover{border-color:var(--ink)}
 .rows-dl dd ul.notes{list-style:none;padding-left:0;margin-top:6px}
 .rows-dl dd .fold .notes li:last-child{border-bottom:0}
 /* cite */
-.cite-code{margin-top:14px;overflow:hidden}
+.cite-code{margin-top:14px;overflow:hidden;display:flex;flex-direction:column}
 .cc-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px 10px 16px;background:var(--wash);border-bottom:1px solid var(--line)}
+.cc-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .cc-top .seg{height:30px}
-.cite-code pre{margin:0;padding:16px 18px;font:12px/1.75 var(--mono);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.cite-code pre{flex:1;margin:0;padding:16px 18px;font:12px/1.75 var(--mono);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.cc-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:10px 18px;border-top:1px solid var(--hair);background:var(--wash);font:11.5px/1.5 var(--mono);color:var(--muted)}
+.cc-meta-links{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+.cc-meta a{color:var(--red);font-weight:500}
+.cc-meta a:hover{text-decoration:underline;text-underline-offset:3px}
 .cc-note{padding:0 18px 14px}
-.foot-links{display:flex;gap:18px}
+.foot-links{display:flex;flex-wrap:wrap;gap:10px 18px}
 
 /* glossary terms */
 .term{border-bottom:1px dotted color-mix(in srgb,currentColor 70%,transparent);cursor:help}
@@ -1489,7 +1509,7 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 </head>
 <body>
 <header class="site" data-site-page="board"><div class="site-bar" data-nosnippet><a href="./#/">NumericBridge</a><a class="quickstart-link" href="./quickstart.html">快速开始</a></div></header>
-<script src="./site-header.js?v=3"></script>
+<script src="./site-header.js?v=4"></script>
 
 <main id="main">
   <!-- Keep the introduction readable before JavaScript or the catalog loads. -->
@@ -1497,7 +1517,10 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
     <h1 class="h1" id="bootTitle">NumericBridge</h1>
     <p class="home-tagline" id="bootTagline">面向推理、训练与强化学习的<strong>跨栈精度对齐</strong>框架与协作社区</p>
     <p class="home-description" id="bootDescription">汇集 GPU、NPU 等硬件与软件栈的数值差异案例、评测结果、修复证据和上游贡献，支持问题复现、定位与精度对齐。</p>
-    <a class="btn primary home-start" id="bootStart" href="./quickstart.html">快速开始 <span aria-hidden="true">→</span></a>
+    <div class="home-links">
+      <a class="btn primary home-start" id="bootStart" href="./quickstart.html">快速开始 <span aria-hidden="true">→</span></a>
+      <a class="btn" href="https://arxiv.org/abs/2612.41334" target="_blank" rel="noopener">arXiv:2612.41334 <span aria-hidden="true">↗</span></a>
+    </div>
   </section>
   <div class="wrap empty" id="boot" role="status" data-nosnippet>正在加载…</div>
   <section class="view" id="v-home" hidden></section>
@@ -1519,7 +1542,7 @@ button.pcard:hover{border-color:var(--ink);transform:translateY(-1px)}
 <footer class="foot"><div class="wrap" data-nosnippet>
   <a class="brand" href="#/"><svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 26Q24 -2 43 26" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M13 16.7V26M35 16.7V26M19 13V26M29 13V26" stroke="currentColor" stroke-width="1.7"/><rect x="7.5" y="32.5" width="4.5" height="5.5" rx=".8" fill="currentColor"/><rect x="36" y="32.5" width="4.5" height="5.5" rx=".8" fill="currentColor"/><rect x="4" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="12.25" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="28.75" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="37" y="26" width="7" height="6.5" rx="1" fill="currentColor"/><rect x="20.5" y="22" width="7" height="6.5" rx="1" fill="var(--red)"/></svg><span><b>NumericBridge</b> <small>cross-stack numerics</small></span></a>
   <span id="footNote">跨硬件与软件栈的精度评测与修复记录。</span>
-  <span class="foot-links"><a href="#/acknowledgments" id="footCredits">社区鸣谢</a><a href="#/cite" id="footCite">引用与数据</a><a href="./submit.html" id="footSubmit">匿名提交</a><a href="#top" id="toTop">回到顶部 ↑</a></span>
+  <span class="foot-links"><a href="https://arxiv.org/abs/2612.41334" target="_blank" rel="noopener" id="footArxiv">arXiv 论文</a><a href="#/acknowledgments" id="footCredits">社区鸣谢</a><a href="#/cite" id="footCite">引用与数据</a><a href="./submit.html" id="footSubmit">匿名提交</a><a href="#top" id="toTop">回到顶部 ↑</a></span>
 </div></footer>
 
 <div class="scrim" id="scrim"></div>
@@ -2613,6 +2636,12 @@ function homeResultsHtml() {
 }
 const MCP_ENDPOINT = "https://numericbridge.com/mcp";
 const MCP_CONTRIBUTION = "python -B -m community.mcp_submission";
+const PAPER_ARXIV_ID = "2612.41334";
+const PAPER_ARXIV_URL = "https://arxiv.org/abs/2612.41334";
+const PAPER_PDF_URL = "https://arxiv.org/pdf/2612.41334";
+const PAPER_TITLE = "NumericBridge: Mitigating Numerical Discrepancies in Existing GPU and NPU Stacks at Scale";
+const PAPER_AUTHORS_BIB = "Xinyuan Xie and Zheng Yu and Ruijie Zhang and Yibo Feng and Peizheng Yuan and Yexing Zhang and Xinfei Deng and Shuncai Wang and Liang Zhang and Tian Ding and Xiang Li and Bingyi Jing and Benyou Wang";
+const PAPER_AUTHORS_TXT = "Xinyuan Xie, Zheng Yu, Ruijie Zhang, Yibo Feng, Peizheng Yuan, Yexing Zhang, Xinfei Deng, Shuncai Wang, Liang Zhang, Tian Ding, Xiang Li, Bingyi Jing, and Benyou Wang";
 RENDER[""] = function renderHome() {
   const view = byId("v-home");
   if (view.firstElementChild) return;
@@ -2631,6 +2660,12 @@ RENDER[""] = function renderHome() {
       <p class="home-tagline">${tx('面向推理、训练与强化学习的<strong>跨栈精度对齐</strong>框架与协作社区', 'A framework and collaborative community for <strong>cross-stack precision alignment</strong> in inference, training, and reinforcement learning')}</p>
       <p class="home-description">${tx("汇集 GPU、NPU 等硬件与软件栈的数值差异案例、评测结果、修复证据和上游贡献，支持问题复现、定位与精度对齐。", "Explore numerical differences, evaluation results, repair evidence, and upstream contributions across GPU, NPU, and other hardware and software stacks to reproduce, diagnose, and align precision.")}</p>
       <ul class="home-affiliations" aria-label="${tx("参与机构", "Participating institutions")}">${institutions.map(name => `<li>${esc(name)}</li>`).join("")}</ul>
+      <div class="home-links" aria-label="${tx("项目入口", "Project links")}">
+        <a class="home-link primary" href="${PAPER_ARXIV_URL}" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.75h5.25L12.75 5.25v9a.75.75 0 0 1-.75.75H4a.75.75 0 0 1-.75-.75V2.5A.75.75 0 0 1 4 1.75Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M9 1.75V5.5h3.75M5.5 8.5h5M5.5 11.25h3.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${tx("论文", "Paper")}</span><span class="mono-id">arXiv:${PAPER_ARXIV_ID}</span></a>
+        <a class="home-link" href="${PAPER_PDF_URL}" target="_blank" rel="noopener"><span>PDF</span><span aria-hidden="true">↗</span></a>
+        <a class="home-link" href="https://github.com/FreedomIntelligence/NumericBridge" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.49-2.7-.94-2.7-.94-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.87c.68 0 1.36.09 2 .27 1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.55.73.55 1.48v2.19c0 .21.14.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+        <a class="home-link" href="#/cite"><span>${tx("引用论文", "Cite")}</span></a>
+      </div>
     </header>
     <section class="home-workflow" aria-label="${tx("适配流程", "Adaptation workflow")}" data-ol="${tx("流程概览", "Workflow")}">${sceneFlowHtml()}</section>
     ${homeResultsHtml()}
@@ -2661,8 +2696,21 @@ RENDER[""] = function renderHome() {
       <section class="home-citation" id="homeCitation" aria-labelledby="homeCitationTitle">
         <h2 class="home-section-title" id="homeCitationTitle">${tx("引用", "Citation")}</h2>
         <div class="panel cite-code">
-          <div class="cc-top"><div class="seg" role="group" aria-label="${tx("数据引用格式", "Data citation format")}"><button type="button" data-ct="bib">BibTeX</button><button type="button" data-ct="txt">${tx("纯文本", "Plain text")}</button></div><button class="btn sm" type="button" id="citeCopy">${tx("复制", "Copy")}</button></div>
+          <div class="cc-top">
+            <div class="cc-controls">
+              <div class="seg" role="group" aria-label="${tx("引用对象", "Citation target")}"><button type="button" data-ck="paper">${tx("论文", "Paper")}</button><button type="button" data-ck="snapshot">${tx("数据快照", "Data snapshot")}</button></div>
+              <div class="seg" role="group" aria-label="${tx("引用格式", "Citation format")}"><button type="button" data-ct="bib">BibTeX</button><button type="button" data-ct="txt">${tx("纯文本", "Plain text")}</button></div>
+            </div>
+            <button class="btn sm" type="button" id="citeCopy">${tx("复制", "Copy")}</button>
+          </div>
           <pre id="citePre"></pre>
+          <div class="cc-meta">
+            <span>arXiv:${PAPER_ARXIV_ID} · cs.AI</span>
+            <span class="cc-meta-links">
+              <a href="${PAPER_ARXIV_URL}" target="_blank" rel="noopener">${tx("arXiv 摘要页", "arXiv abstract")} <span aria-hidden="true">↗</span></a>
+              <a href="${PAPER_PDF_URL}" target="_blank" rel="noopener">PDF <span aria-hidden="true">↗</span></a>
+            </span>
+          </div>
         </div>
       </section>
     </section>
@@ -2803,23 +2851,40 @@ RENDER.overview = function renderOverview() {
   $$("#hRepairs [data-rp]").forEach(b => b.onclick = () => openDrawer("repair", b.dataset.rp, teaser.map(r => r.id), null, b));
 };
 
-const CITE = { tab: "bib", hash: null };
+const CITE = { kind: "paper", tab: "bib", hash: null };
 function citeText() {
+  if (CITE.kind === "paper") {
+    if (CITE.tab === "bib") return `@misc{xie2026numericbridgemitigatingnumericaldiscrepancies,
+      title={${PAPER_TITLE}},
+      author={${PAPER_AUTHORS_BIB}},
+      year={2026},
+      eprint={${PAPER_ARXIV_ID}},
+      archivePrefix={arXiv},
+      primaryClass={cs.AI},
+      url={${PAPER_ARXIV_URL}},
+}`;
+    return `${PAPER_AUTHORS_TXT}. 2026. ${PAPER_TITLE}. arXiv:${PAPER_ARXIV_ID} [cs.AI]. ${PAPER_ARXIV_URL}`;
+  }
   const d = S.updated_at || "—", h = CITE.hash ? `sha256:${CITE.hash.slice(0, 16)}` : "";
   if (CITE.tab === "bib") return `@misc{numericbridge_snapshot_${String(d).replace(/-/g, "")},
   title        = {NumericBridge: Cross-Stack Numerical Consistency Records},
-  author       = {Xie, Xinyuan and Yu, Zheng and Zhang, Ruijie and Wang, Benyou},
+  author       = {${PAPER_AUTHORS_BIB}},
   year         = {${String(d).slice(0, 4)}},
-  note         = {Data snapshot ${d}: ${ROWS.length} pairwise comparisons, ${EVALS.size} evaluations, ${REPAIRS.length} repairs${h ? `. ${h}` : ""}},
+  note         = {Data snapshot ${d}: ${ROWS.length} pairwise comparisons, ${EVALS.size} evaluations, ${REPAIRS.length} repairs${h ? `. ${h}` : ""}; arXiv:${PAPER_ARXIV_ID}},
   howpublished = {https://numericbridge.com}
 }`;
   return LANG === "en"
-    ? `Xinyuan XIE, Zheng YU, Ruijie ZHANG, Benyou WANG. NumericBridge: Cross-Stack Numerical Consistency Records. Data snapshot ${d} (${fmtInt(ROWS.length)} comparisons, ${fmtInt(EVALS.size)} evaluations, ${REPAIRS.length} repairs)${h ? `, ${h}` : ""}.`
-    : `Xinyuan XIE, Zheng YU, Ruijie ZHANG, Benyou WANG. NumericBridge：跨栈数值一致性记录. 数据快照 ${d}（${fmtInt(ROWS.length)} 条成对比较、${fmtInt(EVALS.size)} 个评测、${REPAIRS.length} 项修复）${h ? `，${h}` : ""}.`;
+    ? `${PAPER_AUTHORS_TXT}. NumericBridge: Cross-Stack Numerical Consistency Records. Data snapshot ${d} (${fmtInt(ROWS.length)} comparisons, ${fmtInt(EVALS.size)} evaluations, ${REPAIRS.length} repairs)${h ? `, ${h}` : ""}. arXiv:${PAPER_ARXIV_ID}.`
+    : `${PAPER_AUTHORS_TXT}. NumericBridge：跨栈数值一致性记录. 数据快照 ${d}（${fmtInt(ROWS.length)} 条成对比较、${fmtInt(EVALS.size)} 个评测、${REPAIRS.length} 项修复）${h ? `，${h}` : ""}，arXiv:${PAPER_ARXIV_ID}.`;
 }
 function renderCite() {
   const box = byId("homeCitation");
-  const paint = () => { byId("citePre").textContent = citeText(); $$('[data-ct]', box).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ct === CITE.tab))); };
+  const paint = () => {
+    byId("citePre").textContent = citeText();
+    $$('[data-ck]', box).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ck === CITE.kind)));
+    $$('[data-ct]', box).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ct === CITE.tab)));
+  };
+  $$('[data-ck]', box).forEach(b => b.onclick = () => { CITE.kind = b.dataset.ck; paint(); });
   $$('[data-ct]', box).forEach(b => b.onclick = () => { CITE.tab = b.dataset.ct; paint(); });
   byId("citeCopy").onclick = e => copyText(citeText(), e.currentTarget);
   paint();
@@ -5180,7 +5245,7 @@ byId("toTop").onclick = e => { e.preventDefault(); scrollTo({ top: 0, behavior: 
 document.documentElement.lang = LANG === "en" ? "en" : "zh-CN";
 if (LANG === "en") {
   const setT = (id, t) => { const el = byId(id); if (el) el.textContent = t; };
-  setT("footCite", "Cite & data"); setT("footCredits", "Community acknowledgments"); setT("footSubmit", "Submit anonymously"); setT("toTop", "Back to top ↑");
+  setT("footArxiv", "arXiv Paper"); setT("footCite", "Cite & data"); setT("footCredits", "Community acknowledgments"); setT("footSubmit", "Submit anonymously"); setT("toTop", "Back to top ↑");
   setT("footNote", "Precision evaluations and repairs across hardware and software stacks.");
   byId("outline").setAttribute("aria-label", "On this page");
   $$(".brand").forEach(b => b.setAttribute("aria-label", "NumericBridge home"));
